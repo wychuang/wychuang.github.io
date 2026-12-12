@@ -1,44 +1,117 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>时代之河 · A River of Influence</title>
-<meta name="description" content="沿着 23 届 TIME100 的真实人物记录，在一条流动的碎金长河中探索时代。">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%23dfc28c' stroke-width='2' d='M8 3C25 12 0 20 15 30M16 3C33 12 8 20 23 30M24 3C41 12 16 20 31 30'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>时代之河 · TIME100 人物年鉴</title>
+  <meta name="description" content="从 2004 到 2026，沿河翻阅 23 届《时代》全球百大影响力人物榜。查找人物，比较历次入选，读懂他们当年做了什么。">
+  <meta name="theme-color" content="#061530">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="preload" href="art/title.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="style.css?v=6">
+  <script defer src="vendor/gsap.min.js"></script>
+  <script defer src="data.js"></script>
+  <script defer src="content.js?v=6"></script>
+  <script defer src="geometry.js?v=6"></script>
+  <script defer src="river.js?v=6"></script>
+  <script defer src="app.js?v=6"></script>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5.2 5.2"/></symbol>
+  <symbol id="full" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5"/></symbol>
+  <symbol id="restore" viewBox="0 0 24 24"><path d="M8 4v5H3m18 0h-5V4M3 15h5v5m8 0v-5h5"/></symbol>
+  <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m17 7-3.2 6.8L7 17l3.2-6.8L17 7Z"/><path fill="currentColor" stroke="none" d="m17 7-3.2 6.8-3.6-3.6z"/></symbol>
+  <symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 6h1c5.7 0 7.4 12 13 12h4m-3-3 3 3-3 3M3 18h1c2.3 0 4-2 5.5-4.1m5-6.2C15.5 6.5 16.8 6 18 6h3m-3-3 3 3-3 3"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M6.5 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="2.75" d="M8 5.5v13m8-13v13"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+  <symbol id="reset-view" viewBox="0 0 24 24"><path d="M4.5 10a8 8 0 1 1 1.2 6M4 4.5v6h5.5"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="prev" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m10 5 7 7-7 7"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 2 4v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2Zm0 0v14"/></symbol>
+  <symbol id="menu-icon" viewBox="0 0 24 24"><path d="M3 7h18M3 16h18"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</svg>
 <main id="experience">
- <canvas id="river" aria-hidden="true"></canvas>
- <canvas id="lights" aria-label="沿时间排列的人物河流。完整名单也可通过年份和人物名录访问。"></canvas>
- <div class="vignette" aria-hidden="true"></div>
- <header>
-  <a class="brand" href="#" id="home" aria-label="时代之河，回到全景"><svg viewBox="0 0 36 40" aria-hidden="true"><path d="M5 3C35 15-6 25 14 37M15 3C45 15 4 25 24 37M25 3C55 15 14 25 34 37"/></svg><span>时代之河<small>A RIVER OF INFLUENCE</small></span></a>
-  <nav aria-label="主导航"><button class="active" id="overview">全景</button><button id="read">时代主线 <span>06</span></button><button id="archive"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>人物名录</button><button id="sources">来源</button></nav>
-  <button id="fullscreen" class="icon-button" aria-label="切换全屏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span>全屏观看</span></button>
- </header>
- <section class="intro" id="intro">
-  <div class="eyebrow"><span class="tiny-line"></span> 2004—2026 · TIME100</div>
-  <h1><span>时代</span><span>之河</span></h1>
-  <p class="cover-line">按年份看人物，<br>了解他们做了什么。</p>
-  <div class="cover-actions"><button id="enter-river" class="primary-action">看人物与年份 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button><button id="start-reading">看六条时代主线 <span>↗</span></button></div>
-  <div class="numbers"><span>23 届主榜</span><i></i><span><b id="record-count">2,221</b> 条真实记录</span></div>
- </section>
- <div class="scene-caption" aria-hidden="true"><span>2004</span><i></i><span>2004年起，每年的真实人物记录。</span></div>
- <div id="river-labels" aria-label="河面上的人物"></div>
- <button id="toggle-legend" class="legend-toggle" aria-expanded="false">支流分类 <span>＋</span></button><div class="legend" id="legend" aria-label="按编辑分类聚焦" hidden></div>
- <section class="river-note" id="river-note"><div class="eyebrow">正在浏览 / THE CURRENT</div><p id="scene-title">整个时代</p><span id="scene-subtitle">点击人物，追踪跨年出现的名字。</span></section>
- <div class="view-tools"><span id="view-hint">移动鼠标，轻触水面 · 点击头像看人物</span><output id="zoom-level" aria-label="当前缩放">全景 1.0×</output><button id="zoom-out" aria-label="缩小"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button><button id="zoom-in" aria-label="放大"><svg viewBox="0 0 20 20"><path d="M4 10h12m-6-6v12"/></svg></button><button id="reset" aria-label="回到全景"><svg viewBox="0 0 20 20"><path d="M4 7a6 6 0 1 1 0 6M4 3v4h4"/></svg></button><button id="motion" aria-pressed="false" aria-label="暂停水流"><svg viewBox="0 0 20 20"><path d="M7 5v10m6-10v10"/></svg></button></div>
- <footer>
-  <div class="time-heading"><span>时间的河道 <small>THE YEARS</small></span><span id="timeline-caption">2000—2003 无年度主榜 · 2004 年起汇入人物</span><button id="latest-year">抵达 2026 <span>↗</span></button></div>
-  <div class="timeline" id="timeline" aria-label="选择年份"></div>
-  <div class="footer-meta"><span class="marker-key">从头像进入人物，从年份查看完整名单</span><span>河面反光随水流变化 · 右侧可暂停</span><span id="data-date">人物资料核对 2026.11.07</span></div>
- </footer>
- <div id="tooltip" role="status" hidden></div>
- <aside id="drawer" aria-label="人物与年度详情" hidden><div class="drawer-head"><span id="drawer-kicker">探索</span><button id="drawer-back" class="drawer-back" hidden>← 返回名单</button><button id="close-drawer" class="icon-button drawer-dismiss" aria-label="收起详情"><span>收起</span><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><div id="drawer-body"></div><nav id="person-nav" aria-label="切换同年人物" hidden><button id="person-prev">← 上一位</button><span id="person-counter"></span><button id="person-next">下一位 →</button></nav></aside>
- <div id="modal-shade" hidden></div>
- <section id="modal" role="dialog" aria-modal="true" aria-label="阅读与名录" hidden><div class="modal-head"><span id="modal-kicker"></span><button id="close-modal" class="icon-button" aria-label="返回河流"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><div id="modal-body"></div></section>
- <div class="loading" id="loading"><svg viewBox="0 0 36 40" aria-hidden="true"><path d="M5 3C35 15-6 25 14 37M15 3C45 15 4 25 24 37"/></svg><span>时代之河</span></div>
+  <div id="landscape" aria-hidden="true">
+    <picture id="scene">
+      <source media="(max-aspect-ratio: 1/1)" srcset="art/vertical.webp">
+      <img id="painting" src="river-still.webp?v=6" fetchpriority="high" alt="">
+    </picture>
+    <canvas id="river"></canvas>
+  </div>
+  <div class="shade"></div>
+  <div id="water" aria-hidden="true"></div>
+  <header>
+    <a class="brand" href="#" id="home" aria-label="时代之河，返回全景"><img src="mark.svg" alt=""><span>TIME<span>100</span></span><i></i><span class="brand-cn">人物年鉴</span></a>
+    <nav id="main-nav" aria-label="主导航">
+      <button id="overview" data-go="home" aria-current="page">河流全景</button>
+      <button id="annual" data-go="year">年度名单</button>
+      <button id="read" data-go="themes">主题阅读</button>
+      <button id="sources" data-go="sources">关于</button>
+    </nav>
+    <div class="utilities">
+      <button id="archive" data-go="people" aria-label="搜索人物"><svg><use href="#search"/></svg><span>搜索人物</span><kbd>/</kbd></button>
+      <button id="fullscreen" aria-label="切换全屏" title="切换全屏"><svg><use href="#full"/></svg></button>
+      <button id="menu" aria-expanded="false" aria-label="导航菜单" aria-controls="main-nav"><svg><use href="#menu-icon"/></svg></button>
+    </div>
+  </header>
+  <section id="intro" aria-labelledby="title">
+    <div class="eyebrow"><span class="thread"></span>2004 <span class="date-dash"></span> 2026</div>
+    <h1 id="title">时代之河</h1>
+    <div class="english" lang="en">A River of Influence</div>
+    <p>翻开 23 届《时代》百大人物榜，<br>看看他们当年做了什么。</p>
+    <div class="actions">
+      <button class="primary" id="enter-river" title="从 2004 年开始，每年读一篇" data-go="journey"><svg><use href="#compass"/></svg>沿河探索</button>
+      <button class="random" data-go="random"><svg><use href="#shuffle"/></svg>随机看一位</button>
+    </div>
+  </section>
+  <div id="boat" aria-hidden="true" hidden>
+    <time></time>
+    <svg viewBox="0 0 80 75">
+      <path fill="#06172e" stroke="#ffdf95" stroke-width="1.4" d="M3 60Q32 69 77 57L63 70 21 71Z"/>
+      <path fill="#bd7730" d="M11 64Q30 69 69 61L62 67 25 69Z"/>
+      <path stroke="#e9bc68" stroke-width="1.7" d="M41 3v61M62 28v34"/>
+      <path fill="#ffedbd" d="M38 7Q14 22 10 55L38 51Z"/>
+      <path fill="#ffd389" d="M44 14Q62 33 56 50L44 52ZM65 33Q77 41 74 51L65 53Z"/>
+      <path fill="none" stroke="#ac642f" stroke-width=".9" d="M39 17 24 25m15 0-20 8m20 1-24 7m24 1-27 6m32-22 9 4m-9 6 13 2M44 45l13-1"/>
+      <path fill="#f5c574" d="M42 3 57 6 42 8z"/>
+    </svg>
+  </div>
+  <section id="river-labels" aria-label="河上的人物"></section>
+  <div id="preview" role="tooltip" hidden></div>
+  <output id="hover-year" hidden></output>
+  <aside id="reader" aria-label="人物与故事" hidden>
+    <div class="reader-head">
+      <button id="back"><svg><use href="#prev"/></svg><span></span></button>
+      <span id="reader-title"></span>
+      <button id="dismiss" title="回到全景" aria-label="回到全景"><svg><use href="#close"/></svg></button>
+    </div>
+    <div id="article"></div>
+    <nav id="steps" aria-label="连续阅读" hidden>
+      <button id="person-prev"><svg><use href="#prev"/></svg><span>上一位</span></button>
+      <span id="person-counter" aria-live="polite"></span>
+      <button id="person-next"><span>下一位</span><svg><use href="#next"/></svg></button>
+    </nav>
+  </aside>
+  <footer>
+    <div class="timeline-row">
+      <div class="scale"><div id="timeline" role="group" aria-label="选择年份"></div>
+        <i id="history-line" hidden></i><output id="current-year" hidden></output></div>
+      <div class="tools">
+        <button id="zoom-out" aria-label="缩小" title="缩小" disabled><svg><use href="#minus"/></svg></button>
+        <button id="zoom-in" aria-label="放大" title="放大"><svg><use href="#plus"/></svg></button>
+        <button id="reset" title="复原视角" aria-label="复原视角" disabled><svg><use href="#reset-view"/></svg></button>
+        <button id="motion" aria-pressed="false" aria-label="暂停水流" title="暂停水流"><svg><use href="#pause"/></svg></button>
+      </div>
+    </div>
+  </footer>
+  <output id="status" class="sr" aria-live="polite"></output>
+  <noscript>请启用 JavaScript 查看人物，或<a href="time100-records.json">下载完整记录</a>。</noscript>
 </main>
-<script src="vendor/gsap.min.js"></script><script src="data.js"></script><script src="content.js"></script><script src="geometry.js"></script><script src="river.js"></script><script src="app.js"></script>
-</body></html>
+</body>
+</html>
