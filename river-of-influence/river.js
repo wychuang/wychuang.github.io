@@ -5,20 +5,35 @@ const scene=$('scene'),canvas=$('river'),water=$('water'),labels=$('river-labels
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let frame,mode='home',year=null,motion=null;
 let camera={x:0,y:0,zoom:1},target={...camera};
-let paused=false,elapsed=0,render=()=>{},resetArt=()=>{},available=false;
-const idle=()=>reduced.matches || paused || document.hidden;
+const ctx=canvas.getContext('2d'),cache=new Map();
+const current=$('current'),space=$('stream-space');
+let paused=false,elapsed=0,highlighted=null,hovered=null,active=null,box;
+let pool=[],visible=[],annual=[],transition,focus,entering=false;
+const repeats=new Map();
+for(const r of RIVER_DATA.entries)repeats.set(r.key,1+(repeats.get(r.key)||0));
+const course=y=>pool.filter(p=>p.year===y).sort((a,b)=>a.t-b.t);
+const intro={amount:0,cross:0};
+const ramp=(a,b,t)=>{const v=G.clamp((t-a)/(b-a),0,1);return v*v*(3-2*v)};
+const mix=(x,y,t)=>x+t*(y-x);
+const idle=()=>reduced.matches||paused||document.hidden;
 const size=()=>G.frame(water.clientWidth,water.clientHeight);
-const at=y=>G.project(G.point(y,frame.portrait),frame,camera);
-let markers=[],leftBank=0,controls,headline;
+const at=y=>G.project(G.point(y+.5,frame.portrait,.47),frame,camera);
+const focusYear=()=>year>=2004&&!current.hidden;
+const announce=(type,p)=>window.dispatchEvent(new CustomEvent('river-'+type,{detail:p}));
+let markers=[],controls,headline;
 function layout(){
-  leftBank=frame.portrait?0:$('reader').offsetLeft+$('reader').offsetWidth;
   controls=document.querySelector('.tools').getBoundingClientRect();
   headline=$('intro').getBoundingClientRect();
   markers=[...labels.children].map(pin=>({
     pin,year:+pin.dataset.at,width:pin.offsetWidth,height:pin.offsetHeight,
     radius:pin.querySelector('.portrait').offsetWidth/2
   }));
-  placeMarkers();
+  if(focusYear()){
+    const {left,top,width:w,height:h}=space.getBoundingClientRect();
+    box={left,top,w,h};
+    annual=Valley.prepare(course(year),year,box,frame.portrait);
+  }
+  update();
 }
 function placeMarkers(){
   if(!markers.length)return;
@@ -40,8 +55,7 @@ function placeMarkers(){
   }
 }
 function update(){
-  const {x,y,zoom}=camera, f=frame;
-  scene.style.transform='translate3d('+(x+zoom*f.x)+'px,'+(y+zoom*f.y)+'px,0) scale('+zoom+')';
+  const {zoom}=camera;
   document.body.classList.toggle('can-drag',zoom>1.01);
   $('zoom-in').disabled=target.zoom>2.68;
   $('zoom-out').disabled=target.zoom<1.02;
@@ -51,12 +65,13 @@ function update(){
   document.body.classList.toggle('exploring',details);
   $('preview').hidden=true;
   placeMarkers();
-  positionBoat();
-  render();
+  visible=focusYear()?annual:pool.map(p=>({...p,...G.project(p,frame,camera)}));
+  draw();
 }
 function move(to,duration=.36){
-  target=G.constrain(to,frame,vessel.visible);
+  target=G.constrain(to,frame);
   motion?.kill();
+  clearHover();
   if(idle()||document.body.classList.contains('keyboard')||!duration||
     (target.x===camera.x&&target.y===camera.y&&target.zoom===camera.zoom)){
     Object.assign(camera,target);
@@ -66,62 +81,280 @@ function move(to,duration=.36){
 }
 function overview(){return{x:0,y:0,zoom:1}}
 function zoom(dir,point,factor){
-  const p=point||G.project(G.point(year||2016,frame.portrait),frame,target),z=factor?G.clamp(target.zoom*factor,1,2.7):G.step(target.zoom,dir);
+  if(focusYear()||intro.amount>0)return;
+  const p=point||G.project(G.point(2015.5,frame.portrait),frame,target),z=factor?G.clamp(target.zoom*factor,1,2.7):G.step(target.zoom,dir);
   const ratio=z/target.zoom;
   move({zoom:z,x:p.x-(p.x-target.x)*ratio,y:p.y-(p.y-target.y)*ratio},factor ? .2 : .34);
 }
 function resize(){
+  const prev=frame;
   frame=size();
-  scene.style.width=frame.ww+'px';scene.style.height=frame.hh+'px';
-  resetArt();
-  layout();
-  move(focus(year),0);
-}
-const vessel={visible:false,pos:2004},boat=$('boat');
-let journeyMotion=null;
-const narrow=()=>frame.w<=850||frame.portrait;
-function positionBoat(){
-  if(!vessel.visible){boat.hidden=true;return}
-  const p=at(vessel.pos),h=frame.h,w=frame.w;
-  const bottom=frame.portrait?h*.32-3:h-65;
-  boat.hidden=p.x<leftBank+24||p.x>w-23||p.y>bottom||p.y<105;
-  boat.style.transform='translate3d('+p.x+'px,'+p.y+'px,0)';
-}
-function focus(year){
-  if(!year||year<2004)return overview();
-  const {w,h,portrait}=frame;
-  const small=narrow(),x=portrait ? .47 : small ? .8 : .712;
-  const aimY=portrait ? .254 : small ? .57 : .553;
-  const p=G.project(G.point(year,portrait),frame,overview());
-  let z=small&&portrait?1.34:small?1.45:1.38;
-  // A very early or late bend can be near the image boundary. The camera
-  // pans along that bank instead of blindly centering a crop beyond the image.
-  if(portrait)z=Math.max(1.42,(.32-aimY)*h/(frame.y+frame.hh-p.y));
-  if(!portrait&&p.x<w*x)z=Math.max(z,Math.max(w*(small ? .70 : .59),leftBank+68)/p.x);
-  z=G.clamp(z,1.25,2.7);
-  return {zoom:z,x:w*x-p.x*z,y:h*aimY-p.y*z};
-}
-function view(m,y,restore){
-  const previous=year;
-  const canTravel=vessel.visible&&Math.abs(y-previous)<=3&&!idle()&&!document.body.classList.contains('keyboard');
-  mode=m;year=y;vessel.visible=m!=='home'&&y>=2004;
-  layout();
-  journeyMotion?.kill();
-  if(vessel.visible){
-    boat.querySelector('time').textContent=y;
-    if(canTravel)journeyMotion=gsap.to(vessel,{pos:y,duration:.44,ease:'power2.inOut',onUpdate:positionBoat});
-    else vessel.pos=y;
+  if(!frame.w||!frame.h)return;
+  // A return flight uses the last visible reach. When rotating the screen
+  // its old bounds are no longer in the viewport.
+  if(prev&&!focusYear()&&(prev.w!==frame.w||prev.h!==frame.h)){
+    transition?.kill();intro.amount=0;box=null;
   }
-  move(restore||focus(y),canTravel&&Math.abs(y-previous)===1 ? .44 : .36);
-  positionBoat();
+  const {w,h,ww,hh,portrait}=frame;
+  Brush.prepare(frame);
+  if(!cache.has(portrait))cache.set(portrait,G.map(RIVER_DATA.entries,portrait));
+  pool=cache.get(portrait);
+  const ratio=Math.min(window.devicePixelRatio||1,2,Math.sqrt(4200000/(w*h)));
+  canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+  ctx?.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+  scene.style.width=ww+'px';scene.style.height=hh+'px';
+  scene.classList.toggle('panorama',ww<w-1);
+  if(prev){
+    motion?.kill();
+    const next=prev.portrait===portrait?{zoom:target.zoom,x:target.x*w/prev.w,y:target.y*h/prev.h}:overview();
+    target=G.constrain(next,frame);Object.assign(camera,target);
+  }
+  clearHover();
+  layout();
 }
-
+function view(m,y,restore,id,member=0){
+  const previous=year,was=focusYear();
+  mode=m;year=y;motion?.kill();clearHover();highlighted=null;
+  if(m!=='home'&&was===false)Object.assign(target,camera);
+  active=id==null?null:{id,member,since:elapsed};
+  current.hidden=!(year>=2004);
+  document.body.classList.toggle('expanded',focusYear());
+  const animate=!idle()&&!document.body.classList.contains('keyboard')&&!!ctx;
+  if(focusYear()){
+    if(!was||year!==previous){
+      transition?.kill();
+      focus=year;
+      entering=!was;
+      if(entering&&animate&&active)active.since+=.92;
+      intro.amount=was||!animate?1:0;
+      intro.cross=was&&animate?Math.sign(previous-year):0;
+      if(animate){
+        transition=gsap.to(intro,{amount:1,cross:0,duration:was?.67:1.48,ease:was?'power2.out':'power1.inOut',onUpdate:draw});
+      }
+    }
+    $('year-back').disabled=year===2004;
+    $('year-forward').disabled=year===2026;
+    $('year-list').querySelector('time').textContent=year;
+    $('year-list').querySelector('span').textContent=course(year).length+' 个光点';
+  }else{
+    transition?.kill();
+    entering=false;intro.cross=0;
+    if(was&&animate&&m==='home'){
+      transition=gsap.to(intro,{amount:0,duration:.95,ease:'power2.inOut',onUpdate:draw});
+    }else intro.amount=0;
+    target=G.constrain(restore||overview(),frame);Object.assign(camera,target);
+  }
+  layout();
+  if(focusYear())announce('hover',null);
+}
 function highlight(y){
-  const p=y?at(y):null;
-  $('glow').hidden=!y;
-  if(y)$('glow').style.transform='translate('+p.x+'px,'+p.y+'px)';
+  highlighted=y;
+  if(idle())draw();
 }
-const glow=document.createElement('i');glow.id='glow';glow.hidden=true;water.append(glow);
+function sprite(stops){
+  if(!ctx)return;
+  const c=document.createElement('canvas');c.width=c.height=96;
+  const g=c.getContext('2d'),fill=g.createRadialGradient(48,48,0,48,48,48);
+  stops.forEach(([t,v])=>fill.addColorStop(t,v));g.fillStyle=fill;g.fillRect(0,0,96,96);
+  return c;
+}
+const glint=sprite([[0,'#fff'],[.085,'#fffce6'],[.12,'#ffe1a4'],[.2,'#ffb14c80'],[.50,'#ffaa3926'],[1,'#ff9f2100']]);
+const halo=sprite([[0,'#fffbde'],[.12,'#ffcb6888'],[.4,'#ff9e382e'],[1,'#ff932700']]);
+const mote=sprite([[0,'#fff'],[.39,'#fff9df'],[.52,'#ffdd88'],[.66,'#74401bb0'],[.75,'#161d3cd4'],[1,'#06143200']]);
+function dab(img,x,y,w,h,a){
+  ctx.globalAlpha=Math.min(1,a);
+  ctx.drawImage(img,x-w,y-h,w*2,h*2);
+}
+function ring(p){
+  const {x,y}=p;
+  dab(halo,x,y,38,38,1);
+  ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);
+  ctx.strokeStyle='#071939';ctx.lineWidth=3;ctx.stroke();
+  ctx.strokeStyle='#ffe0a0';ctx.lineWidth=1.5;ctx.stroke();
+  dab(mote,x,y,8,8,1);
+}
+// A reflection is attached to one named entry. On selection its rings
+// count appearances with the same identity, one at a time.
+function lantern(p,selected,mobile,alpha){
+  const {x,y,k}=p;
+  const r=(mobile?6.4:12.75)*k;
+  const count=selected?repeats.get(RIVER_DATA.entries[p.id].key):1;
+  const time=(Math.max(0,elapsed-(active?.since||0))+.05)%(count*.47+2);
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.strokeStyle='#ffe5a4';ctx.lineWidth=1.3;
+  for(let i=0;i<count;i++){
+    const t=idle()?(i+.5)/count:(time-i*.47)/1.68;
+    if(t<0||t>1)continue;
+    ctx.globalAlpha=alpha*(1-t)*.96;
+    ctx.beginPath();ctx.ellipse(0,2,r*(1+4*t),r*(.48+1.35*t),.02,0,Math.PI*2);ctx.stroke();
+  }
+  dab(halo,0,0,6*r,5*r,alpha);
+  ctx.globalAlpha=alpha;
+  ctx.fillStyle='#ffde8a';ctx.strokeStyle='#8e401d';ctx.lineWidth=1.2;
+  // Folded gold petals frame a small flame above the reflection.
+  for(let i=-2;i<=2;i++){
+    ctx.save();ctx.translate(0,r*.4);ctx.rotate(i*.57);
+    ctx.fillStyle=i===0?'#fffadd':Math.abs(i)===1?'#ffde7f':'#ed913b';
+    ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-.83*r,-.68*r,0,-r*(i===0?1.98:1.42));
+    ctx.quadraticCurveTo(.72*r,-.68*r,0,0);ctx.stroke();ctx.fill();
+    ctx.restore();
+  }
+  dab(glint,0,-r*.94,2.9*r,3*r,alpha);
+  ctx.restore();
+}
+function riverLight(p,mobile,alpha){
+  const {x,y,z,spark,phase,k}=p;
+  const wave=(.5+.5*Math.cos(6.7*z-elapsed*1.57+1.4*p.u))**6;
+  const flicker=.5+.5*Math.cos(phase+2.2*elapsed);
+  const power=.56+.21*spark+.18*flicker+.56*wave;
+  const s=(mobile?2.1:3.25)*(.8+.32*spark+.34*wave)*k;
+  const intensity=alpha*Math.min(.98,power)*(.77+.23*wave);
+  dab(halo,x,y,s*5.2,s*4.5,intensity*.7);
+  dab(glint,x,y,s*5,s*4,intensity);
+  // Stagger and break the vertical reflection with the same current.
+  for(let j=0;j<3;j++){
+    const t=elapsed*3+phase+j*1.5;
+    dab(glint,x+Math.cos(t)*s*.43,y+s*(1.05+j*.84),s*(3+.91*Math.cos(t)),s*.64,intensity*(.64-j*.19));
+  }
+  if(!mobile){
+    dab(glint,x,y,s*1.18,s*(5+wave*4),intensity*.76);
+    dab(glint,x,y,s*7,s*.86,intensity*.58);
+  }
+}
+function drawValley(t,cam){
+  const alpha=ramp(.24,.62,t),settle=ramp(.28,1,t);
+  const a=alpha*(1-.75*Math.abs(intro.cross));
+  if(alpha>0)Valley.draw(ctx,box,frame,annual,settle,pointer,elapsed,alpha,intro.cross);
+  else Valley.hide();
+  let selected;
+  const small=box.h<245||box.w<490;
+  for(const p of annual){
+    if(settle<1){
+      const from=G.project(G.point(p.year+p.t,frame.portrait,p.u),frame,cam);
+      p.x=mix(from.x,p.x,settle);
+      p.y=mix(from.y,p.y,settle);p.k=p.k||1;
+    }
+    if(p.id===active?.id&&p.member===active.member)selected=p;
+    if(alpha>0)riverLight(p,small,a*ramp(.31,.85,t));
+  }
+  if(selected&&a>0)lantern(selected,true,small,a);
+  if(hovered&&hovered!==selected&&settle===1&&focusYear())ring(hovered);
+}
+function pushIn(t){
+  const p=at(focus),u=ramp(0,.88,t),z=camera.zoom*(1+4.4*u*u);
+  return {zoom:z,x:mix(p.x,box.left+box.w*.5,u)-(p.x-camera.x)*z/camera.zoom,
+    y:mix(p.y,box.top+box.h*.5,u)-(p.y-camera.y)*z/camera.zoom};
+}
+function draw(){
+  if(!frame)return;
+  const {w,h}=frame,t=intro.amount;
+  const cam=t>0&&box&&ctx?pushIn(t):camera;
+  scene.style.transform='translate3d('+(cam.x+cam.zoom*frame.x)+'px,'+(cam.y+cam.zoom*frame.y)+'px,0) scale('+cam.zoom+')';
+  scene.style.opacity=ctx?1-ramp(.32,.66,t):1;
+  document.body.classList.toggle('returning',!focusYear()&&t>.06);
+  current.style.opacity=entering?ramp(.52,.88,t):1;
+
+  if(!ctx)return;
+  ctx.globalAlpha=1;
+  ctx.clearRect(0,0,w,h);
+  if(t<.6){
+    const fade=1-ramp(.2,.59,t);
+    Brush.sky(ctx,elapsed,frame,cam);
+    overviewFlow(cam,fade);
+    drawLights(cam,fade);
+  }
+  if((t>0||focusYear())&&box)drawValley(t,cam);
+  else Valley.hide();
+}
+function overviewFlow(cam,fade){
+  const f=frame;
+  ctx.save();
+  ctx.translate(f.x*cam.zoom+cam.x,f.y*cam.zoom+cam.y);
+  ctx.scale(f.scale*cam.zoom,f.scale*cam.zoom);
+  for(let j=0;j<20;j++){
+    const u=.08+.84*j/20;
+    const phase=(elapsed*(1.56+.11*Math.cos(j))+j*.089+Math.sin(j*2)*.68+12)%8;
+    for(let a=-1;a<3;a++){
+      const start=phase+8*a;
+      if(start>23||start<-2.7)continue;
+      const pts=[];
+      for(let i=0;i<=22;i++){
+        const k=i/22,d=start+2.7*k;
+        if(d<0||d>23)continue;
+        const p=G.point(2004+d,f.portrait,u+.03*Math.sin(d*4+j+elapsed));
+        pts.push([p.x,p.y,Math.sin(k*Math.PI)*(.68+d*.084)*(.68+.32*Math.sin(7*k))]);
+      }
+      if(pts.length<3)continue;
+      ctx.globalAlpha=(.32+.27*Math.sin(j*32))*fade;
+      ctx.fillStyle=j%3===0?'#7ce5e6':'#fff2b5';
+      ctx.beginPath();
+      for(const [x,y,s] of pts)ctx.lineTo(x,y-s);
+      for(let i=pts.length-1;i>=0;i--){const [x,y,s]=pts[i];ctx.lineTo(x,y+s)}
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+function drawLights(cam,fade){
+  const {w,h,scale}=frame;
+  const depthScale=G.clamp(Math.sqrt(scale*cam.zoom),.64,1.65);
+  const light=pointer.strength;
+  for(const p of (focusYear()?pool:visible)){
+    const {x,y}=cam===camera?p:G.project(G.point(p.year+p.t,frame.portrait,p.u),frame,cam);
+    if(x<-25||x>w+25||y<-25||y>h+25)continue;
+    const depth=(p.year+p.t-2004)/23;
+    const phase=depth*17.9-elapsed*1.34+.98*p.u+.14*Math.sin(p.phase);
+    const wave=(.5+.5*Math.cos(phase))**10;
+    const pulse=(.5+.5*Math.sin(elapsed*1.9+p.phase))**6;
+    const near=light*Math.max(0,1-((x-pointer.x)**2+(y-pointer.y)**2)/4400);
+    const power=highlighted?(p.year===highlighted?1.6:.03):wave*.91+near*.86;
+    const size=(.65+depth*.7)*depthScale*(.6+.8*p.spark);
+    const brightness=(.32+.5*p.spark+.38*pulse)*(highlighted&&p.year!==highlighted?.25:1);
+    const gleam=power*(.31+p.spark*.73)+pulse*.19;
+    if(gleam>.17){
+      const length=size*(6+gleam*10),thickness=size*(2+gleam*3);
+      ctx.save();ctx.translate(x,y);ctx.rotate(p.angle);
+      dab(glint,0,0,length,thickness,gleam*fade);
+      ctx.restore();
+    }
+    if(power>.28)dab(halo,x,y,size*9,size*5,power*.46*fade);
+    const r=size*(.8+.47*gleam);
+    dab(glint,x,y,r*7,r*5,(brightness*.38+gleam*.52)*fade);
+  }
+  if(hovered&&cam===camera)ring(hovered);
+}
+const pointer={x:0,y:0,sx:0,sy:0,strength:0,target:0};
+function nearest(x,y,touch=false){
+  if(!ctx||(!focusYear()&&intro.amount>0)||(focusYear()&&intro.amount<.9))return null;
+  let best=null,limit=(focusYear()?touch?24:17:touch?19:12)**2;
+  for(const item of visible){
+    const d=(item.x-x)**2+(item.y-y)**2;
+    if(d<limit){best=item;limit=d}
+  }
+  return best;
+}
+function clearHover(){
+  pointer.target=0;
+  water.style.cursor='';
+  if(!hovered)return;
+  hovered=null;
+  announce('hover',null);
+  if(idle())draw();
+}
+water.addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch'||drag)return;
+  if(pointer.strength<.001){pointer.sx=e.clientX;pointer.sy=e.clientY}
+  Object.assign(pointer,{x:e.clientX,y:e.clientY,target:1});
+  const p=nearest(e.clientX,e.clientY);
+  if(p===hovered)return;
+  hovered=p;
+  water.style.cursor=p?'pointer':'';
+  announce('hover',hovered);
+  if(idle())draw();
+});
+water.addEventListener('pointerleave',clearHover);
+water.addEventListener('pointerdown',clearHover);
 const fingers=new Map();
 let drag=null;
 const stage=water.parentElement,swallowed=new Set();
@@ -146,6 +379,7 @@ stage.addEventListener('pointermove',e=>{
   const p=fingers.size>1?midpoint():fingers.get(e.pointerId);
   if(Math.hypot(p.x-drag.x,p.y-drag.y)>5)drag.moved=true;
   if(!drag.moved)return;
+  if(focusYear())return;
   const c=drag.cam,z=G.clamp(c.zoom*(p.gap?p.gap/drag.gap:1),1,2.7);
   move({zoom:z,x:p.x+(c.x-drag.x)*z/c.zoom,y:p.y+(c.y-drag.y)*z/c.zoom},0);
 });
@@ -155,9 +389,13 @@ function release(e){
     swallowed.add(e.pointerId);
     setTimeout(()=>swallowed.delete(e.pointerId),400);
   }
-  const close=drag&&!drag.moved&&e.type==='pointerup'&&mode!=='home';
+  const tap=drag&&!drag.moved&&e.type==='pointerup'&&e.target===water;
   grab(true);
-  if(close)window.dispatchEvent(new Event('river-dismiss'));
+  if(!tap)return;
+  if(!focusYear()&&intro.amount>0||focusYear()&&intro.amount<.9)return;
+  const p=nearest(e.clientX,e.clientY,e.pointerType!=='mouse');
+  if(p)announce('select',p);
+  else if(mode!=='home')announce('dismiss');
 }
 stage.addEventListener('pointercancel',release);
 stage.addEventListener('pointerup',release);
@@ -168,7 +406,7 @@ stage.addEventListener('click',e=>{
   }
 },true);
 stage.addEventListener('wheel',e=>{
-  if(e.target.closest('#reader,header,footer')||e.metaKey||!e.deltaY)return;
+  if(focusYear()||e.target.closest('#reader,header,footer')||e.metaKey||!e.deltaY)return;
   e.preventDefault();
   const change=G.clamp(e.deltaY*(e.deltaMode?18:1),-110,110);
   zoom(0,{x:e.clientX,y:e.clientY},Math.exp(-change*(e.ctrlKey ? .009 : .00175)));
@@ -176,204 +414,42 @@ stage.addEventListener('wheel',e=>{
 $('zoom-in').onclick=()=>zoom(1);
 $('zoom-out').onclick=()=>zoom(-1);
 $('reset').onclick=()=>move(overview());
-// The river is a ribbon mesh in painting coordinates. Local downstream and
-// cross-stream coordinates follow each bend; no part of the landscape is warped.
-function waterRenderer(){
-  const gl=canvas.getContext('webgl',{alpha:true,depth:false,antialias:false,premultipliedAlpha:false,powerPreference:'low-power',preserveDrawingBuffer:true});
-  if(!gl)return;
-  const program=gl.createProgram();
-  function shader(type,source){
-    const s=gl.createShader(type);
-    gl.shaderSource(s,source);gl.compileShader(s);
-    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
-    gl.attachShader(program,s);gl.deleteShader(s);
-  }
-  shader(gl.VERTEX_SHADER,`
-    attribute vec4 river;
-    uniform vec4 projection;
-    varying highp vec2 st;
-    varying highp vec2 pos;
-    void main(){
-      st=river.zw;
-      pos=river.xy*projection.xy+projection.zw;
-      gl_Position=vec4(pos.x*2.-1.,1.-pos.y*2.,0.,1.);
-    }
-  `);
-  shader(gl.FRAGMENT_SHADER,`
-    precision highp float;
-    varying vec2 st;
-    varying vec2 pos;
-    uniform sampler2D field;
-    uniform float time;
-    uniform vec2 aspect;
-    uniform vec4 wakes[6];
-    uniform vec3 cursor;
-    uniform vec2 boat;
-    float noise(vec2 v){return texture2D(field,v/256.).r;}
-    float bell(float f){return exp(-f*f);}
-    void main(){
-      float t=st.x,u=st.y;
-      float edge=(1.-smoothstep(.26,1.,abs(u)))*smoothstep(0.,1.,t)*(1.-smoothstep(21.2,23.,t));
-      if(edge<.001)discard;
-      float depth=.34+.66*smoothstep(0.,20.,t);
-      vec2 p=pos*aspect;
-      float wave=0., gleam=0.;
-      for(int i=0;i<6;i++){
-        vec4 w=wakes[i];
-        if(w.w>0.){
-          float d=length((pos-w.xy)*aspect);
-          float a=d-w.z*.146;
-          float strength=bell(a*26.)*w.w;
-          wave+=sin(a*133.)*strength;
-          gleam+=strength;
-        }
-      }
-      float nearMouse=bell(length(p-cursor.xy*aspect)*12.)*cursor.z;
-      float nearBoat=bell(length(p-boat*aspect)*17.);
-      u+=.075*wave+.065*nearMouse*sin(time*4.+t)+.045*nearBoat*sin(t*13.-time*3.);
-      float phase=t*.79-time*1.12;
-      float swell=pow(.5+.5*cos(phase+.58*sin(t*.59)+u*1.6),8.);
-      float second=pow(.5+.5*sin(t*1.6-time*1.48+u*2.),9.);
-      float distanceDown=t-time*1.15;
-      float big=noise(vec2(t*.84-time*.53,u*3.+time*.09));
-      float stream=u+.078*sin(t*1.4+u*5.-time*.83)+.10*(big-.5)+.022*cos(4.*t+u*13.-time*1.67);
-      float streak=noise(vec2(distanceDown*2.8,stream*27.));
-      float foam=noise(vec2(t*34.-time*15.,stream*74.));
-      float foil=noise(vec2(distanceDown*9.,stream*67.));
-      float thread=smoothstep(.63,.94,noise(vec2(distanceDown*2.6+big*.6,stream*19.+big*.7)));
-      float chop=noise(vec2(t*11.-time*5.,stream*8.+big));
-      float crest=smoothstep(.62,.87,streak*.5+foil*.5);
-      float wavefront=swell*(.65+.58*big)+second*.31;
-      float light=wavefront+.88*gleam+.43*nearMouse+.65*nearBoat;
-      float spark=smoothstep(.75,.91,foam*.54+foil*.46);
-      float hot=thread*(.22+.53*streak)*chop+.66*crest+spark;
-      float shine=clamp(.33*light*(.35+big)+hot*(.35+1.85*light)+.27*wave,0.,1.);
-      vec3 blue=vec3(.035,.165,.51);
-      vec3 amber=vec3(1.,.60,.14);
-      vec3 lit=mix(amber,vec3(1.,.952,.715),smoothstep(.04,.72,shine));
-      vec3 col=mix(blue,lit,smoothstep(.015,.22,shine));
-      // The cool trough just ahead of each crest makes the wave legible
-      // even where the painting already has a strong highlight.
-      float trough=pow(.5+.5*cos(phase-1.4+.58*sin(t*.59)+u*1.6),5.);
-      float shadow=trough*(1.-smoothstep(.01,.33,shine))*.30;
-      col=mix(col,blue,shadow*2.8);
-      float opacity=(.09+.19*light+.86*shine+shadow)*edge*depth;
-      gl_FragColor=vec4(col,clamp(opacity,0.,.95));
-    }
-  `);
-  gl.linkProgram(program);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  gl.useProgram(program);
-  const loc=key=>gl.getUniformLocation(program,key);
-  const projection=loc('projection'),clock=loc('time'),aspect=loc('aspect'),wakes=loc('wakes[0]'),cursor=loc('cursor'),boat=loc('boat');
-  const mesh=gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER,mesh);
-  const index=gl.getAttribLocation(program,'river');
-  gl.enableVertexAttribArray(index);gl.vertexAttribPointer(index,4,gl.FLOAT,false,0,0);
-  const data=new Uint8Array(256*256);
-  let seed=716;
-  for(let i=0;i<data.length;i++){seed=(1664525*seed+1013904223)>>>0;data[i]=seed>>>24}
-  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,256,256,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,data);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-  let vertices=0,orientation=null;
-  resetArt=()=>{
-    const {w,h,portrait}=frame;
-    const ratio=Math.min(devicePixelRatio,1.8,Math.sqrt(2600000/(w*h)));
-    canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
-    gl.viewport(0,0,canvas.width,canvas.height);
-    if(orientation===portrait)return;
-    orientation=portrait;
-    const points=[];
-    for(let t=0;t<=24;t+=1/32){
-      const p=G.point(2004+t,portrait),a=G.point(2004+t-.05,portrait),b=G.point(2004+t+.05,portrait);
-      const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
-      // Narrow the strip around the inner bank of hairpins.
-      const radius=p.radius*(.62+.39*Math.abs(dx/len));
-      for(const u of [-1,1])points.push(p.x-dy/len*radius*u,p.y+dx/len*radius*u,t,u);
-    }
-    vertices=points.length/4;
-    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(points),gl.STATIC_DRAW);
-  };
-  render=()=>{
-    const {w,h,scale,x,y}=frame,z=camera.zoom;
-    gl.uniform4f(projection,scale*z/w,scale*z/h,(x*z+camera.x)/w,(y*z+camera.y)/h);
-    gl.uniform2f(aspect,w/h,1);
-    gl.uniform1f(clock,elapsed);
-    gl.uniform3f(cursor,pointer.x,pointer.y,pointer.strength);
-    const bp=vessel.visible?at(vessel.pos):{x:-1000,y:-1000};
-    gl.uniform2f(boat,bp.x/w,bp.y/h);
-    for(let i=0;i<6;i++){
-      const wake=traces[i],age=elapsed-wake.start;
-      packet[i*4]=wake.x;packet[i*4+1]=wake.y;
-      packet[i*4+2]=age;packet[i*4+3]=Math.max(0,1-age/1.4)*wake.strength;
-    }
-    gl.uniform4fv(wakes,packet);
-    gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLE_STRIP,0,vertices);
-  };
-  canvas.hidden=false;available=true;
-}
-const pointer={x:-1,y:-1,strength:0,target:0};
-const traces=Array.from({length:6},()=>({x:0,y:0,start:-10,strength:0}));
-const packet=new Float32Array(24);
-let head=0,emitted=null,then=0,raf=0;
-function trail(e,tap=false){
-  if(idle()||!available)return;
-  const x=e.clientX,y=e.clientY;
-  pointer.x=x/frame.w;pointer.y=y/frame.h;
-  pointer.target=1;
-  if(!tap&&emitted&&(elapsed-emitted.t<.061||Math.hypot(x-emitted.x,y-emitted.y)<5))return;
-  emitted={x,y,t:elapsed};
-  Object.assign(traces[head],{x:pointer.x,y:pointer.y,start:elapsed,strength:tap?1:.55});
-  head=(head+1)%traces.length;
-}
-function forget(){emitted=null;pointer.target=0}
-water.addEventListener('pointermove',e=>trail(e));
-water.addEventListener('pointerdown',e=>trail(e,true));
-water.addEventListener('pointerleave',forget);
-water.addEventListener('pointercancel',forget);
-water.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')forget()});
-function schedule(){
-  if(!raf&&!idle()&&available)raf=requestAnimationFrame(animate);
-}
+let last=0,raf=0;
 function animate(now){
   raf=0;
-  if(idle()||!available)return;
-  if(now-then>=1000/60-1){
-    const dt=Math.min((now-then)*.001,.09);
-    elapsed+=dt;then=now;
-    pointer.strength+=(pointer.target-pointer.strength)*(1-Math.exp(-dt*10));
-    render();
+  if(idle())return;
+  if(now-last>=1000/48){
+    const dt=Math.min((now-last)*.001,.06);
+    elapsed+=dt;last=now;
+    const step=1-Math.exp(-dt*12);
+    pointer.strength+=(pointer.target-pointer.strength)*step;
+    if(!hovered){
+      pointer.sx+=(pointer.x-pointer.sx)*step;
+      pointer.sy+=(pointer.y-pointer.sy)*step;
+    }
+    if(!motion?.isActive()&&!transition?.isActive())draw();
   }
-  schedule();
+  raf=requestAnimationFrame(animate);
 }
-function stopRenderer(){
-  available=false;canvas.hidden=true;render=resetArt=()=>{};sync();
-}
-function initRenderer(){
-  try{waterRenderer()}catch(e){console.warn('静态河面',e.message);stopRenderer()}
-}
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();stopRenderer()});
-canvas.addEventListener('webglcontextrestored',()=>{initRenderer();resetArt();update();sync()});
-
 function sync(){
-  if(idle()){forget();then=0;}else schedule();
-  document.body.classList.toggle('still',idle()||!available);
-  const p=idle()||!available;
+  if(idle()){
+    pointer.strength=0;last=0;
+    motion?.progress(1);transition?.progress(1);draw();
+  }else if(!raf)raf=requestAnimationFrame(animate);
+  const p=paused||reduced.matches;
+  document.body.classList.toggle('still',p);
   $('motion').setAttribute('aria-pressed',String(p));
-  $('motion').disabled=!available||reduced.matches;
-  $('motion').title=!available?'静态河面':reduced.matches?'已跟随系统减少动态效果':p?'恢复水流':'暂停水流';
+  $('motion').disabled=reduced.matches;
+  $('motion').title=reduced.matches?'已跟随系统减少动态效果':p?'恢复水流':'暂停水流';
   $('motion').setAttribute('aria-label',$('motion').title);
   $('motion').querySelector('use').setAttribute('href',p?'#play':'#pause');
 }
 $('motion').onclick=()=>{paused=!paused;sync()};
-reduced.addEventListener('change',()=>{
-  if(reduced.matches&&year){journeyMotion?.kill();vessel.pos=year}
-  sync();move(target,0);
-});
+reduced.addEventListener('change',sync);
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',sync);
-initRenderer();resize();sync();
-window.RIVER={view,highlight,layout,move,at,refresh:()=>render(),get camera(){return {zoom:target.zoom,x:target.x,y:target.y}},get paused(){return idle()||!available},get elapsed(){return elapsed},get webgl(){return available}};
+resize();sync();
+window.RIVER={view,highlight,layout,move,at,resize,nearest,course,
+  get webgl(){return Valley.ready},get approach(){return intro.amount},get camera(){return {...target}},get paused(){return idle()},get elapsed(){return elapsed},
+  get points(){return visible},get total(){return pool.length}};
 })();

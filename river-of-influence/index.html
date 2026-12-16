@@ -7,14 +7,17 @@
   <meta name="description" content="从 2004 到 2026，沿河翻阅 23 届《时代》全球百大影响力人物榜。查找人物，比较历次入选，读懂他们当年做了什么。">
   <meta name="theme-color" content="#061530">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://gcp-na-images.contentstack.com">
   <link rel="preload" href="art/title.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <script defer src="vendor/gsap.min.js"></script>
   <script defer src="data.js"></script>
-  <script defer src="content.js?v=6"></script>
-  <script defer src="geometry.js?v=6"></script>
-  <script defer src="river.js?v=6"></script>
-  <script defer src="app.js?v=6"></script>
+  <script defer src="content.js?v=7"></script>
+  <script defer src="geometry.js?v=7"></script>
+  <script defer src="brush.js?v=7"></script>
+  <script defer src="valley.js?v=7"></script>
+  <script defer src="river.js?v=7"></script>
+  <script defer src="app.js?v=7"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -38,10 +41,11 @@
 </svg>
 <main id="experience">
   <div id="landscape" aria-hidden="true">
-    <picture id="scene">
-      <source media="(max-aspect-ratio: 1/1)" srcset="art/vertical.webp">
-      <img id="painting" src="river-still.webp?v=6" fetchpriority="high" alt="">
-    </picture>
+    <div id="scene"><picture>
+      <source media="(max-aspect-ratio: 1/1)" srcset="art/vertical.webp?v=7">
+      <img id="painting" src="river-still.webp?v=7" fetchpriority="high" alt="">
+    </picture><canvas id="peaks"></canvas></div>
+    <canvas id="valley"></canvas>
     <canvas id="river"></canvas>
   </div>
   <div class="shade"></div>
@@ -64,24 +68,21 @@
     <div class="eyebrow"><span class="thread"></span>2004 <span class="date-dash"></span> 2026</div>
     <h1 id="title">时代之河</h1>
     <div class="english" lang="en">A River of Influence</div>
-    <p>翻开 23 届《时代》百大人物榜，<br>看看他们当年做了什么。</p>
+    <p>23 届《时代》百大人物汇成这条河。<br>点亮一束光，读一个人的故事。</p>
     <div class="actions">
       <button class="primary" id="enter-river" title="从 2004 年开始，每年读一篇" data-go="journey"><svg><use href="#compass"/></svg>沿河探索</button>
       <button class="random" data-go="random"><svg><use href="#shuffle"/></svg>随机看一位</button>
     </div>
   </section>
-  <div id="boat" aria-hidden="true" hidden>
-    <time></time>
-    <svg viewBox="0 0 80 75">
-      <path fill="#06172e" stroke="#ffdf95" stroke-width="1.4" d="M3 60Q32 69 77 57L63 70 21 71Z"/>
-      <path fill="#bd7730" d="M11 64Q30 69 69 61L62 67 25 69Z"/>
-      <path stroke="#e9bc68" stroke-width="1.7" d="M41 3v61M62 28v34"/>
-      <path fill="#ffedbd" d="M38 7Q14 22 10 55L38 51Z"/>
-      <path fill="#ffd389" d="M44 14Q62 33 56 50L44 52ZM65 33Q77 41 74 51L65 53Z"/>
-      <path fill="none" stroke="#ac642f" stroke-width=".9" d="M39 17 24 25m15 0-20 8m20 1-24 7m24 1-27 6m32-22 9 4m-9 6 13 2M44 45l13-1"/>
-      <path fill="#f5c574" d="M42 3 57 6 42 8z"/>
-    </svg>
-  </div>
+  <section id="current" aria-label="展开这一年的光点" hidden>
+    <div id="year-head">
+      <button id="year-back" aria-label="上一年"><svg><use href="#prev"/></svg></button>
+      <button id="year-list" title="查看这一年的名单"><time></time><span></span></button>
+      <button id="year-forward" aria-label="下一年"><svg><use href="#next"/></svg></button>
+    </div>
+    <div id="stream-space"></div>
+    <div id="stream-note"></div>
+  </section>
   <section id="river-labels" aria-label="河上的人物"></section>
   <div id="preview" role="tooltip" hidden></div>
   <output id="hover-year" hidden></output>
@@ -110,6 +111,7 @@
       </div>
     </div>
   </footer>
+  <output id="screen-hint" hidden>浏览器未允许系统全屏，已收起导航。按 Esc 恢复。</output>
   <output id="status" class="sr" aria-live="polite"></output>
   <noscript>请启用 JavaScript 查看人物，或<a href="time100-records.json">下载完整记录</a>。</noscript>
 </main>

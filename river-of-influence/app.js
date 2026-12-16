@@ -1,10 +1,14 @@
 (() => {
 'use strict';
 const $=id=>document.getElementById(id), D=RIVER_DATA, C=RIVER_CONTENT, R=RIVER, rows=D.entries;
+const G=RIVER_GEOMETRY;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const name=r=>C.aliases[r.name]||r.name;
+const name=r=>C.aliases[r.name]||(G.members(r).length===1?memberName(r):r.name);
+const display=label=>C.aliases[label]||label;
+const memberName=(r,i)=>display(G.members(r)[i||0]||r.name);
+const typeset=s=>esc(s).replace(/([\u3400-\u9fff])([a-zA-Z0-9])/g,'$1 $2').replace(/([a-zA-Z0-9])([\u3400-\u9fff])/g,'$1 $2');
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
-const featured=[69,159,248,362,481,547,643,705,885,977,991,1172,1209,1286,1455,1506,1605,1734,1787,1905,2001,2113,2162];
+const featured=RIVER_GEOMETRY.special;
 const initial=[481,1172,2001];
 const lanes=['领袖与变革者','商业与巨擘','艺术与文化','偶像与英雄','先驱与创新','思想与科学','未细分及其他'];
 const specials=featured.map(id=>rows[id]);
@@ -38,7 +42,7 @@ for(let y=2000;y<=2026;y++){
 $('timeline').innerHTML=years;
 
 const plain=s=>s.normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[\s·.\-]/g,'');
-const corpus=rows.map(r=>plain([r.name,name(r),r.summary,r.by,r.year,r.category,lanes[r.lane]].join(' ')));
+const corpus=rows.map(r=>plain([r.name,name(r),r.summary,r.by,C.details[r.id],G.members(r).map(display).join(" "),r.year,r.category,lanes[r.lane]].join(' ')));
 const count=n=>n.toLocaleString('en-US');
 const entry=id=>rows[Number(id)];
 const oneYear=y=>rows.filter(r=>r.year===y);
@@ -50,7 +54,7 @@ const laneSelect=value=>'<label class="select"><select id="archive-lane" aria-la
   lanes.map((l,i)=>'<option value="'+i+'" '+(String(i)===String(value)?'selected':'')+'>'+l+'</option>').join('')+'</select>'+icon('down')+'</label>';
 function row(r,more=''){
   return '<button class="person-row" '+(more||'data-person="'+r.id+'"')+'>'+photo(r)+
-   '<span class="row-copy"><span class="row-title"><strong>'+esc(name(r))+'</strong><time>'+r.year+'</time></span><span class="row-summary">'+esc(r.summary)+'</span></span></button>';
+   '<span class="row-copy"><span class="row-title"><strong>'+esc(name(r))+'</strong><time>'+r.year+'</time></span><span class="row-summary">'+typeset(r.summary)+'</span></span></button>';
 }
 let state={mode:'home'},stack=[],list=[],hover=null,openedBy=null,depth=0;
 const reader=$('reader'),article=$('article'),timeline=$('timeline'),intro=$('intro');
@@ -91,11 +95,11 @@ function sources(){
   return '<h2>关于时代之河</h2><div class="prose">'+
     '<p>这是一份独立整理的《时代》全球百大影响力人物年鉴，收录 2004 至 2026 年的 23 届 TIME100 年度主榜，共 '+count(rows.length)+' 条记录。资料核对至 '+esc(D.checked.replaceAll('-','.'))+'。</p>'+
     '<p>年度名单包含联名、乐队和组织，同一个人也可能多次入选。每条记录对应一篇文章，不能直接当作人数。'+link('https://time.com/article/2026/04/15/time100-how-we-chose/','TIME 的选榜说明')+'</p>'+
-    '<h3>怎样读这条河</h3><p>远处是 2004 年，近处是 2026 年。点下方年份可以看完整名单，选“沿河探索”则每年读一篇选例，点时间轴可以直接跳到那一年。水面反光、头像大小和位置都不表示排名。2000 至 2003 年没有年度主榜，时间轴保留了这四年。'+link('https://content.time.com/time/press_releases/article/0,8599,1047355,00.html','年度榜单沿革')+'</p>'+
+    '<h3>怎样读这条河</h3><p>远处是 2004 年，近处是 2026 年。水面上的 '+count(R.total)+' 个光点按入选年份排列。具名联名的每人一处，共用一篇文章。只写集体名称的保留一个光点。同一人在不同年份入选，会分别出现在对应的河段。点击下方年份，镜头就会推近这一段河湾。点亮某个人，莲灯周围每一圈涟漪对应同一署名的一次入选，漾完后会从头开始。点其他光可以直接换人。“沿河探索”每年选读一篇。亮度、头像大小和位置都不表示排名。2000 至 2003 年没有年度主榜，时间轴保留了这四年。'+link('https://content.time.com/time/press_releases/article/0,8599,1047355,00.html','年度榜单沿革')+'</p>'+
     '<p>“历次入选”只连接能确认是同一署名的记录，联名与个人分开统计。六个主题由本站选编，用来比较具体案例。入选年份有时晚于事迹发生的年份。</p>'+
     '<h3>资料与配图</h3><p>姓名、分类、作者和配图来自 TIME 人物文章，配图包括当年的照片、合影和插画。中文事迹按当年文章整理，补充出处列在人物下方。图片无法加载时显示姓名首字母。</p>'+
     '<p>搜索中的七类按相近的原榜分类归并，详情保留原分类。名单剔除了导言、读者投票、重复迁移文章和商业合作内容，保留了 2012 年的 Rogues 类别。入选也包括造成负面影响的人物。</p>'+
-    '<p>本站与 TIME 无隶属关系。配图与文章版权归原权利人。题字使用马善政楷书，山水为生成式绘图，水流用代码绘制。</p>'+
+    '<p>本站与 TIME 无隶属关系。配图与文章版权归原权利人。题字使用马善政楷书。全景以生成式绘图为底，山脊笔触、水流和近景三维山水由代码绘制。</p>'+
     '<a class="line-link" href="time100-records.json" download>下载全部记录与年度来源（JSON）</a>'+
     '<h3>各年 TIME 主榜</h3><div class="sources">'+D.years.map(d=>link(d.url,d.year+' · '+d.count+' 条')).join('')+'</div></div>';
 }
@@ -107,6 +111,7 @@ function current(s){
 function collectionFor(s,r){
   if(s.mode==='journey')return specials;
   if(s.mode==='route')return guided.find(t=>t.id===s.route).items;
+  if(s.origin==='river')return R.course(r.year);
   if(s.ids)return s.ids.map(entry);
   if(s.origin==='people'||s.origin==='year')return results(s.filter);
   return oneYear(r.year);
@@ -114,27 +119,47 @@ function collectionFor(s,r){
 function historyHTML(r){
   const same=historyByKey.get(r.key);
   if(same.length===1)return '';
-  return '<section class="history"><h3>历次入选 <small>同署名 '+same.length+' 次</small></h3><div class="repeat-years">'+same.map(x=>
-    '<button data-compare="'+x.id+'" aria-pressed="'+(x.id===r.id)+'" class="'+(x.id===r.id?'active':'')+'">'+x.year+'</button>').join('')+'</div></section>';
+  const others=same.filter(x=>x.id!==r.id).sort((a,b)=>Math.abs(a.year-r.year)-Math.abs(b.year-r.year));
+  return '<section class="history"><h3>历次入选 <small>共 '+same.length+' 次</small></h3>'+
+    (same.length>3?'<div class="repeat-years">'+same.map(x=>'<button data-compare="'+x.id+'" aria-pressed="'+(x.id===r.id)+'" class="'+(x.id===r.id?'active':'')+'">'+x.year+'</button>').join('')+'</div>':'')+
+    '<div class="compare-list">'+others.slice(0,2).sort((a,b)=>a.year-b.year).map(x=>'<button class="comparison" data-compare="'+x.id+'"><time>'+x.year+'</time><span>'+typeset(x.summary)+'</span>'+icon('next')+'</button>').join('')+'</div></section>';
+}
+function companions(r){
+  const signed=rows.filter(x=>x.by===r.name&&x.id!==r.id).sort((a,b)=>Math.abs(a.year-r.year)-Math.abs(b.year-r.year));
+  if(signed.length)return '<section class="history"><h3>为谁写过入选评语</h3>'+signed.slice(0,2).map(x=>row(x)).join('')+'</section>';
+  const nearby=oneYear(r.year).filter(x=>x.id!==r.id&&x.lane===r.lane);
+  if(!nearby.length)return '';
+  const offset=Math.max(0,nearby.findIndex(x=>x.id>r.id));
+  const peers=nearby.slice(offset).concat(nearby.slice(0,offset)).slice(0,2);
+  return '<section class="history"><h3>同年入选 <small>'+esc(lanes[r.lane])+'</small></h3>'+peers.map(x=>row(x)).join('')+'</section>';
+}
+function joint(r){
+  const members=G.members(r);
+  if(members.length===1)return '';
+  return '<div class="joint">共同入选'+members.map((label,i)=>i===(state.member||0)?'':'<button data-member="'+i+'">'+esc(display(label))+'</button>').join('')+'</div>';
+}
+function positionInList(s,r){
+  return list.findIndex(x=>x.id===r.id&&(s.origin!=='river'||x.member===(s.member||0)));
 }
 function story(){
   const s=state,r=current(s),t=guided.find(a=>a.id===s.route);
   list=collectionFor(s,r);
-  const idx=list.findIndex(x=>x.id===r.id);
+  const idx=positionInList(s,r);
   let unit=s.mode==='journey'||s.origin==='compare'?'年':t?'篇':'位';
   $('person-prev').disabled=idx<=0;
   $('person-next').disabled=idx>=list.length-1;
   $('person-prev').querySelector('span').textContent='上一'+unit;
   $('person-next').querySelector('span').textContent='下一'+unit;
   $('person-counter').textContent=(idx+1)+' / '+list.length;
-  $('steps').setAttribute('aria-label',s.mode==='journey'?'逐年阅读':t?t.title:s.origin==='selection'?'切换河上人物':s.origin==='people'?'切换搜索结果':'切换人物');
-  const title=esc(name(r)),english=name(r)!==r.name?'<p class="en-name" lang="en">'+esc(r.name)+'</p>':'';
+  $('steps').setAttribute('aria-label',s.mode==='journey'?'逐年阅读':t?t.title:s.origin==='river'?'沿这一年的水流切换人物':s.origin==='people'?'切换搜索结果':'切换人物');
+  const label=G.members(r)[s.member||0]||G.members(r)[0],title=esc(display(label)),english=display(label)!==label?'<p class="en-name" lang="en">'+esc(label)+'</p>':'';
   const related=guided.filter(g=>g.items.some(x=>x.id===r.id));
   return '<article class="story" data-id="'+r.id+'">'+
-    '<div class="person-hero">'+photo(r,true)+'<div><div class="dateline"><time>'+r.year+'</time><i></i><span>'+esc(lanes[r.lane])+'</span></div><h2 class="'+(name(r).length>14?'long-name':'')+'">'+title+'</h2>'+english+'</div></div>'+
-    '<p class="person-summary">'+esc(r.summary)+'</p>'+
-    '<div class="byline">'+link(r.url,'TIME 原文')+(r.by?' <span>'+esc(r.by)+'</span>':'')+'</div>'+
-    (t?'<p class="route-context">'+esc(t.lead)+'</p>':'')+historyHTML(r)+
+    '<div class="person-hero">'+photo(r,true)+'<div><div class="dateline"><time>'+r.year+'</time><i></i><span>'+esc(lanes[r.lane])+'</span></div><h2 class="'+(display(label).length>14?'long-name':'')+'">'+title+'</h2>'+english+'</div></div>'+
+    joint(r)+'<p class="person-summary">'+typeset(r.summary)+'</p>'+
+    (C.details?.[r.id]?'<p class="detail-text">'+typeset(C.details[r.id])+'</p>':'')+
+    '<div class="byline">'+link(r.url,'TIME 原文')+(r.by?' <span>撰文　'+esc(r.by)+'</span>':'')+'</div>'+
+    (t?'<p class="route-context">'+esc(t.lead)+'</p>':'')+historyHTML(r)+(!t&&historyByKey.get(r.key).length===1?companions(r):'')+
     '<div class="more-actions"><button data-year="'+r.year+'">'+icon('list')+r.year+' 年完整名单</button>'+
     (!t&&related.length?'<button data-route="'+related[0].id+'">'+icon('book')+esc(related[0].title)+'</button>':'')+'</div>'+
     (t?'<details class="notes"><summary>这组人物有何联系</summary><p>'+esc(t.text)+'</p><p>'+esc(t.note)+'</p>'+t.items.map((x,i)=>'<button data-step="'+i+'">'+x.year+'　'+esc(name(x))+'</button>').join('')+'</details>':'')+
@@ -148,13 +173,13 @@ const labels={home:'河流全景',themes:'主题阅读',year:'年度名单',peop
 function activeTitle(s){
   if(s.mode==='route')return guided.find(t=>t.id===s.route).title;
   if(s.mode==='year')return s.year+' 年名单';
-  if(s.mode==='person')return name(current(s));
+  if(s.mode==='person')return memberName(current(s),s.member);
   return labels[s.mode];
 }
 function context(s){
   if(s.mode==='journey')return '沿河探索 · 每年一人';
   if(s.mode==='route')return activeTitle(s);
-  if(s.mode==='person')return {selection:'河上人物',compare:'历次入选',random:'随机阅读',people:'搜索结果',year:'年度名单'}[s.origin]||'人物详情';
+  if(s.mode==='person')return {river:'同年人物',compare:'历次入选',random:'随机阅读',people:'搜索结果',year:'年度名单'}[s.origin]||'人物详情';
   return labels[s.mode];
 }
 function markTimeline(y,r){
@@ -184,6 +209,7 @@ function stateURL(s){
     p.set('view',s.mode);
     if(s.mode==='route'){p.set('topic',s.route);p.set('step',s.index+1)}
     if(s.mode==='person')p.set('id',s.id);
+    if(s.member)p.set('member',s.member);
     if(s.year)p.set('year',s.year);
     if(s.q)p.set('q',s.q);
     if(s.lane!==undefined&&s.lane!=='')p.set('lane',s.lane);
@@ -194,7 +220,10 @@ function parse(){
   const p=new URLSearchParams(location.hash.slice(1)),mode=p.get('view');
   const y=Number(p.get('year')),year=Number.isInteger(y)&&y>=2000&&y<=2026?y:0;
   const lane=/^[0-6]$/.test(p.get('lane'))?p.get('lane'):'',q=p.get('q')||'';
-  if(mode==='person'&&/^\d+$/.test(p.get('id'))&&entry(p.get('id')))return {mode,id:Number(p.get('id'))};
+  if(mode==='person'&&/^\d+$/.test(p.get('id'))&&entry(p.get('id'))){
+    const id=Number(p.get('id')),member=Number(p.get('member'));
+    return {mode,id,member:Number.isInteger(member)&&G.members(entry(id))[member]?member:0};
+  }
   if(mode==='route'){
     const t=guided.find(t=>t.id===p.get('topic'));
     if(t)return {mode,route:t.id,index:G.clamp(parseInt(p.get('step'),10)-1||0,0,t.items.length-1)};
@@ -204,7 +233,7 @@ function parse(){
   if(mode==='themes'||mode==='sources')return{mode};
   return {mode:'home'};
 }
-const G=RIVER_GEOMETRY;
+
 function hideMenu(){
   $('main-nav').classList.remove('open');$('menu').setAttribute('aria-expanded','false');
   $('menu').querySelector('use').setAttribute('href','#menu-icon');
@@ -253,7 +282,7 @@ function show(next,{push=false,restore=null,keep=false,initial=false,replay=fals
     }else if(!restore&&mode==='people')$('archive-query').focus({preventScroll:true});
     else if(!stepFocused&&(!timeline.contains(prevFocus)||!useKeys())&&!initial)$('dismiss').focus({preventScroll:true});
     if(!useKeys()&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!initial){
-      if(wasHome)gsap.fromTo(reader,{opacity:0,y:10},{opacity:1,y:0,duration:.28,ease:'power3.out',overwrite:true});
+      if(wasHome)gsap.fromTo(reader,{opacity:0,y:10},{opacity:1,y:0,delay:y>=2004&&!R.paused ? .65 : 0,duration:.33,ease:'power3.out',overwrite:true});
       else if(!keep)gsap.fromTo(article,{opacity:.45,y:5},{opacity:1,y:0,duration:.2,ease:'power3.out',overwrite:true});
     }
   }else{
@@ -263,7 +292,7 @@ function show(next,{push=false,restore=null,keep=false,initial=false,replay=fals
   markTimeline(y,r);
   if(home)pins();
   else $('river-labels').replaceChildren();
-  R.view(mode,y,restore?.view||(home&&!initial&&homeView?homeView:null));
+  R.view(mode,y,restore?.view||(home&&!initial&&homeView?homeView:null),r?.id,state.member);
   if(home&&!initial){
     const newPin=openedBy?.dataset.person&&$('river-labels').querySelector('[data-person="'+openedBy.dataset.person+'"]');
     const visible=openedBy?.getClientRects().length&&openedBy.isConnected;
@@ -271,8 +300,8 @@ function show(next,{push=false,restore=null,keep=false,initial=false,replay=fals
     const focus=()=>{if(state.mode==='home')(origin.classList.contains('away')?$('home'):origin).focus({preventScroll:true})};
     if(newPin&&newPin.classList.contains('away')&&!useKeys())setTimeout(focus,380);else focus();
   }
-  $('status').textContent=r?r.year+' '+name(r)+'。'+r.summary:activeTitle(state);
-  document.title=(home?'时代之河 · TIME100 人物年鉴':(r?r.year+' '+name(r):activeTitle(state))+' · 时代之河');
+  $('status').textContent=r?r.year+' '+memberName(r,state.member)+'。'+r.summary:activeTitle(state);
+  document.title=(home?'时代之河 · TIME100 人物年鉴':(r?r.year+' '+memberName(r,state.member):activeTitle(state))+' · 时代之河');
 
 }
 let homeView=null,closing=false;
@@ -290,11 +319,8 @@ function closeAll(reset=false){
   show({mode:'home'});
 }
 function peoplePerson(id){
-  if(state.mode==='home'){
-    const seen=[...document.querySelectorAll('.pin:not(.away)')].map(p=>+p.dataset.person).sort((a,b)=>a-b);
-    if(seen.length===1){show({mode:'journey',year:entry(id).year});return}
-    show({mode:'person',origin:'selection',id,ids:seen});return;
-  }
+  if(current(state)){show({mode:'person',id},{push:true});return}
+  if(state.mode==='home'){show({mode:'person',origin:'river',id});return}
   show({mode:'person',origin:state.mode,id,filter:{year:state.year,lane:state.lane,q:state.q}},{push:true});
 }
 function random(){
@@ -304,19 +330,19 @@ function random(){
 }
 function step(dir){
   const r=current(state);if(!r)return;
-  const i=list.findIndex(x=>x.id===r.id)+dir;
+  const i=positionInList(state,r)+dir;
   if(!list[i])return;
-  const s={...state,scroll:0};
+  const s={...state,scroll:0,member:0};
   if(state.mode==='journey')s.year=list[i].year;
   else if(state.mode==='route')s.index=i;
-  else s.id=list[i].id;
+  else {s.id=list[i].id;s.member=list[i].member||0}
   show(s,{keep:true});
 }
 function compare(id){
   const r=entry(id);
   if(current(state)?.key!==r.key||current(state).id===id)return;
-  if(state.mode==='person'&&list.some(x=>x.id===id)){
-    show({...state,id},{keep:true});
+  if(state.mode==='person'&&state.origin!=='river'&&list.some(x=>x.id===id)){
+    show({...state,id,member:0},{keep:true});
   }else{
     show({mode:'person',origin:'compare',id,ids:historyByKey.get(r.key).map(x=>x.id)},{push:true});
   }
@@ -352,6 +378,7 @@ document.addEventListener('click',e=>{
   const d=el.dataset;
   if(d.go)go[d.go]();
   else if(d.person!==undefined)peoplePerson(Number(d.person));
+  else if(d.member!==undefined)show(state.mode==='person'?{...state,member:+d.member,scroll:0}:{mode:'person',id:current(state).id,member:+d.member},{keep:true});
   else if(d.year&&!timeline.contains(el))chooseYear(+d.year,true);
   else if(d.compare!==undefined)compare(+d.compare);
   else if(d.route)show({mode:'route',route:d.route,index:0},{push:true});
@@ -377,10 +404,41 @@ article.addEventListener('change',e=>{
 });
 // Keep a preview attached to the portrait without moving any hit targets.
 const tooltip=$('preview'),markers=$('river-labels');
+function waterPreview(p){
+  const note=$('stream-note'),r=current(state);
+  tooltip.hidden=true;
+  if(!$('current').hidden){
+    if(p){
+      const candidate=entry(p.id);
+      note.innerHTML=photo(candidate,true)+'<span><strong>'+esc(memberName(candidate,p.member))+'</strong><span class="note-summary">'+typeset(candidate.summary)+'</span><span class="note-lane">'+esc(lanes[candidate.lane])+'</span></span>';
+    }else{
+      const times=r?historyByKey.get(r.key).length:0;
+      note.innerHTML=r?photo(r,true)+'<span><strong>'+esc(memberName(r,state.member))+'</strong><span class="note-summary">'+(times>1?'入选 '+times+' 次，灯下漾开 '+times+' 圈涟漪':'移到光点上预览，点击切换人物')+'</span><span class="note-lane">点光换人</span></span>':'点亮星光，读这一年的故事';
+    }
+    return;
+  }
+  if(!p)return;
+  const item=entry(p.id);
+  tooltip.innerHTML=photo(item,true)+'<span class="row-copy"><b>'+esc(memberName(item,p.member))+'　'+item.year+'</b>'+typeset(item.summary)+'</span>';
+  tooltip.hidden=false;
+  const w=tooltip.offsetWidth,h=tooltip.offsetHeight;
+  tooltip.style.left=G.clamp(p.x-w/2,14,innerWidth-w-14)+'px';
+  tooltip.style.top=(p.y-h>95?p.y-h-23:p.y+24)+'px';
+}
+window.addEventListener('river-hover',e=>waterPreview(e.detail));
+window.addEventListener('river-select',e=>{
+  const {id,member}=e.detail;
+  if(current(state)?.id===id&&(state.member||0)===member)return;
+  const fromList=state.mode==='year'||state.mode==='people';
+  show({mode:'person',origin:'river',id,member},{keep:!fromList,push:fromList});
+});
+$('year-back').onclick=()=>chooseYear(R.points[0].year-1);
+$('year-forward').onclick=()=>chooseYear(R.points[0].year+1);
+$('year-list').onclick=()=>chooseYear(R.points[0].year,true);
 function peek(button){
   if(!button||button.classList.contains('away'))return;
   const box=button.getBoundingClientRect();
-  tooltip.textContent=entry(button.dataset.person).summary;
+  tooltip.innerHTML=typeset(entry(button.dataset.person).summary);
   tooltip.hidden=false;
   const w=tooltip.offsetWidth,h=tooltip.offsetHeight;
   tooltip.style.left=G.clamp((box.left+box.right-w)/2,14,innerWidth-w-14)+'px';
@@ -446,6 +504,7 @@ document.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
   document.body.classList.add('keyboard');
   if(e.key==='Escape'){
+    if(document.body.classList.contains('immersive')){immersive(false);return}
     if(!tooltip.hidden){tooltip.hidden=true;return}
     if($('main-nav').classList.contains('open')){hideMenu();$('menu').focus()}
     else if(state.mode!=='home')returnOne();else R.move({x:0,y:0,zoom:1});
@@ -468,13 +527,39 @@ window.addEventListener('popstate',e=>{
   depth=e.state?.depth||0;stack=e.state?.stack||[];
   show(next,{replay:true,restore:next.mode==='home'?null:saved});
 });
-$('fullscreen').hidden=!document.fullscreenEnabled;
-$('fullscreen').onclick=async()=>{
-  try{if(document.fullscreenElement)await document.exitFullscreen();else await $('experience').requestFullscreen()}
-  catch{$('fullscreen').hidden=true}
+const screen=$('experience'),toggle=$('fullscreen');
+const full=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const request=screen.requestFullscreen||screen.webkitRequestFullscreen;
+const leave=document.exitFullscreen||document.webkitExitFullscreen;
+let hintTimer;
+function immersive(on){
+  document.body.classList.toggle('immersive',on);
+  const hint=$('screen-hint');clearTimeout(hintTimer);
+  hint.hidden=!on;
+  if(on)hintTimer=setTimeout(()=>hint.hidden=true,5000);
+  refit();
+}
+toggle.onclick=async()=>{
+  if(document.body.classList.contains('immersive')){immersive(false);return}
+  try{
+    if(full())await leave.call(document);
+    else if(request&&leave)await request.call(screen);
+    else immersive(true);
+  }catch{if(!full())immersive(true)}
 };
-document.addEventListener('fullscreenchange',()=>$('fullscreen').querySelector('use').setAttribute('href',document.fullscreenElement?'#restore':'#full'));
+function refit(){
+  const focused=document.body.classList.contains('immersive');
+  toggle.querySelector('use').setAttribute('href',full()||focused?'#restore':'#full');
+  toggle.title=focused?'退出沉浸模式':full()?'退出全屏':'切换全屏';
+  toggle.setAttribute('aria-pressed',String(!!full()||focused));
+  toggle.setAttribute('aria-label',toggle.title);
+  requestAnimationFrame(R.resize);
+}
+document.addEventListener('fullscreenchange',refit);
+document.addEventListener('webkitfullscreenchange',refit);
+new ResizeObserver(R.resize).observe(screen);
 window.addEventListener('resize',()=>{
+  if(innerWidth<=850||innerHeight>=innerWidth)immersive(false);
   if(state.mode==='home'){pins();R.layout()}else homeView=null;
 });
 const prior=history.state;
