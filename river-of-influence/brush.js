@@ -111,17 +111,17 @@ const Brush=(()=>{
     }
     c.restore();
   }
-  function sky(c,t,frame,camera){
+  function sky(c,t,frame,camera,fade=1){
     const {x,y,scale}=frame,z=camera.zoom;
     c.save();c.translate(x*z+camera.x,y*z+camera.y);c.scale(z*scale,z*scale);
     const moon=portrait?[681,630]:[1272,147];
     const glow=c.createRadialGradient(...moon,26,...moon,104);
     glow.addColorStop(0,'#ffdfa6');glow.addColorStop(1,'#ffa32000');
-    c.globalAlpha=.14+.105*Math.sin(.9*t);
+    c.globalAlpha=fade*(.14+.105*Math.sin(.9*t));
     c.fillStyle=glow;c.fillRect(moon[0]-110,moon[1]-110,220,220);
     const x0=portrait?525:1150,y0=portrait?686:160;
     const offset=(t*11+160)%510-160;
-    c.globalAlpha=Math.min(1,(350-offset)/67,(offset+160)/85)*.93;
+    c.globalAlpha=fade*Math.min(1,(350-offset)/67,(offset+160)/85)*.93;
     for(const [i,dx,dy,s] of [[0,0,0,.82],[1,-31,-9,.65],[2,-52,8,.56],[3,-80,14,.4],[4,-89,-14,.45]]){
       flight(c,t+i*2,x0-offset-dx,y0+dy+13*Math.sin(offset*.012+i*.18),s*(portrait?1.55:1));
     }

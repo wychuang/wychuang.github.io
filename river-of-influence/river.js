@@ -8,11 +8,12 @@ let camera={x:0,y:0,zoom:1},target={...camera};
 const ctx=canvas.getContext('2d'),cache=new Map();
 const current=$('current'),space=$('stream-space');
 let paused=false,elapsed=0,highlighted=null,hovered=null,active=null,box;
-let pool=[],visible=[],annual=[],transition,focus,entering=false;
+let pool=[],visible=[],annual=[],previousLights=[],transition,focus,guide;
+let prevFrame=0;
 const repeats=new Map();
 for(const r of RIVER_DATA.entries)repeats.set(r.key,1+(repeats.get(r.key)||0));
 const course=y=>pool.filter(p=>p.year===y).sort((a,b)=>a.t-b.t);
-const intro={amount:0,cross:0};
+const intro={amount:0,cross:0,lift:0,away:0};
 const ramp=(a,b,t)=>{const v=G.clamp((t-a)/(b-a),0,1);return v*v*(3-2*v)};
 const mix=(x,y,t)=>x+t*(y-x);
 const idle=()=>reduced.matches||paused||document.hidden;
@@ -30,8 +31,11 @@ function layout(){
   }));
   if(focusYear()){
     const {left,top,width:w,height:h}=space.getBoundingClientRect();
-    box={left,top,w,h};
-    annual=Valley.prepare(course(year),year,box,frame.portrait);
+    const rebuild=!box||box.w!==w||box.h!==h||box.portrait!==frame.portrait||annual[0]?.year!==year;
+    box={left,top,w,h,portrait:frame.portrait};
+    if(rebuild){
+      annual=Valley.prepare(course(year),year,box,frame.portrait);
+    }
   }
   update();
 }
@@ -93,7 +97,7 @@ function resize(){
   // A return flight uses the last visible reach. When rotating the screen
   // its old bounds are no longer in the viewport.
   if(prev&&!focusYear()&&(prev.w!==frame.w||prev.h!==frame.h)){
-    transition?.kill();intro.amount=0;box=null;
+    transition=null;intro.amount=0;intro.cross=0;intro.lift=0;box=null;
   }
   const {w,h,ww,hh,portrait}=frame;
   Brush.prepare(frame);
@@ -112,24 +116,53 @@ function resize(){
   clearHover();
   layout();
 }
+// Advance by painted frames. A slow shader compile or a busy main thread
+// cannot skip across the middle of a flight and leave the river behind.
+function fly(to,duration){
+  const start=intro.amount,travel=intro.cross,altitude=intro.lift;
+  const lift=Math.min(1.36,.44*Math.sqrt(Math.max(0,Math.abs(travel)-1)));
+  let progress=0;
+  transition={progress(dt){
+    progress=Math.min(1,progress+dt/duration);
+    const a=ramp(0,1,progress);
+    intro.amount=mix(start,to,a);
+    intro.cross=travel*(1-a);
+    intro.away=Math.abs(travel)*a;
+    intro.lift=altitude*(1-a)+lift*4*a*(1-a);
+    if(progress===1){
+      intro.amount=to;intro.cross=0;intro.lift=0;transition=null;
+      previousLights=[];
+      if(!to)active=null;
+    }
+  }};
+  prevFrame=0;
+}
 function view(m,y,restore,id,member=0){
-  const previous=year,was=focusYear();
+  const previous=year,was=focusYear(),anchor=active;
   mode=m;year=y;motion?.kill();clearHover();highlighted=null;
-  if(m!=='home'&&was===false)Object.assign(target,camera);
-  active=id==null?null:{id,member,since:elapsed};
-  current.hidden=!(year>=2004);
-  document.body.classList.toggle('expanded',focusYear());
+  if(m!=='home'&&!was)Object.assign(target,camera);
   const animate=!idle()&&!document.body.classList.contains('keyboard')&&!!ctx;
+  const returning=was&&animate&&m==='home'&&intro.amount>0;
+  current.hidden=!(year>=2004)&&!returning;
+  current.inert=returning;
+  document.body.classList.toggle('expanded',focusYear());
   if(focusYear()){
+    active=id==null?null:{id,member,since:elapsed};
     if(!was||year!==previous){
-      transition?.kill();
+      const along=animate&&was&&intro.amount>.55;
+      const dist=along?(previous-year)+intro.cross:0;
+      guide=along?null:active;
+      transition=null;
+      previousLights=along?annual:[];
+      intro.away=0;
+      if(!animate){intro.amount=1;intro.lift=0}
+      if(animate&&!was&&intro.amount&&year!==focus)intro.amount=0;
+      if(was&&intro.amount<=.55&&animate&&previous!==year)intro.amount=Math.min(intro.amount,.14);
       focus=year;
-      entering=!was;
-      if(entering&&animate&&active)active.since+=.92;
-      intro.amount=was||!animate?1:0;
-      intro.cross=was&&animate?Math.sign(previous-year):0;
+      intro.cross=dist;
       if(animate){
-        transition=gsap.to(intro,{amount:1,cross:0,duration:was?.67:1.48,ease:was?'power2.out':'power1.inOut',onUpdate:draw});
+        if(active&&!was)active.since+=.88;
+        fly(1,along?Math.min(2060,500+230*Math.sqrt(Math.abs(dist))+22*Math.abs(dist)):Math.max(340,1640*(1-intro.amount)));
       }
     }
     $('year-back').disabled=year===2004;
@@ -137,11 +170,13 @@ function view(m,y,restore,id,member=0){
     $('year-list').querySelector('time').textContent=year;
     $('year-list').querySelector('span').textContent=course(year).length+' 个光点';
   }else{
-    transition?.kill();
-    entering=false;intro.cross=0;
-    if(was&&animate&&m==='home'){
-      transition=gsap.to(intro,{amount:0,duration:.95,ease:'power2.inOut',onUpdate:draw});
-    }else intro.amount=0;
+    transition=null;
+    guide=anchor;
+    if(returning){
+      fly(0,Math.max(200,1210*intro.amount));
+    }else{
+      intro.amount=0;intro.cross=0;intro.lift=0;active=null;previousLights=[];
+    }
     target=G.constrain(restore||overview(),frame);Object.assign(camera,target);
   }
   layout();
@@ -223,46 +258,70 @@ function riverLight(p,mobile,alpha){
   }
 }
 function drawValley(t,cam){
-  const alpha=ramp(.24,.62,t),settle=ramp(.28,1,t);
-  const a=alpha*(1-.75*Math.abs(intro.cross));
-  if(alpha>0)Valley.draw(ctx,box,frame,annual,settle,pointer,elapsed,alpha,intro.cross);
-  else Valley.hide();
-  let selected;
+  const cross=Math.abs(intro.cross);
   const small=box.h<245||box.w<490;
+  const a=ramp(.03,.75,t)*(1-ramp(.08,.87,cross));
+  Valley.draw(ctx,box,frame,annual,t,pointer,elapsed,cam,intro.cross,previousLights,intro.lift);
+  if(cross>0&&intro.away<1)for(const p of previousLights)riverLight(p,small,1-ramp(.08,.94,intro.away));
+  let selected;
   for(const p of annual){
-    if(settle<1){
-      const from=G.project(G.point(p.year+p.t,frame.portrait,p.u),frame,cam);
-      p.x=mix(from.x,p.x,settle);
-      p.y=mix(from.y,p.y,settle);p.k=p.k||1;
-    }
     if(p.id===active?.id&&p.member===active.member)selected=p;
-    if(alpha>0)riverLight(p,small,a*ramp(.31,.85,t));
+    if(a>0)riverLight(p,small,a);
   }
-  if(selected&&a>0)lantern(selected,true,small,a);
-  if(hovered&&hovered!==selected&&settle===1&&focusYear())ring(hovered);
+  if(selected&&cross<.8){
+    const l=ramp(0,.11,t)*(1-ramp(.04,.8,cross));
+    const trail=l*(1-ramp(.41,.81,t));
+    if(trail>0){
+      dab(halo,selected.x,selected.y,66,57,trail);
+      dab(glint,selected.x,selected.y,48,44,trail);
+      dab(glint,selected.x,selected.y,78,7,trail*.92);
+      dab(glint,selected.x,selected.y,9,52,trail*.86);
+    }
+    lantern(selected,true,small,l*ramp(.28,.76,t));
+  }
+  if(hovered&&hovered!==selected&&t===1&&focusYear())ring(hovered);
 }
-function pushIn(t){
-  const p=at(focus),u=ramp(0,.88,t),z=camera.zoom*(1+4.4*u*u);
-  return {zoom:z,x:mix(p.x,box.left+box.w*.5,u)-(p.x-camera.x)*z/camera.zoom,
-    y:mix(p.y,box.top+box.h*.5,u)-(p.y-camera.y)*z/camera.zoom};
-}
+const reader=$('reader'),title=$('intro');
 function draw(){
   if(!frame)return;
   const {w,h}=frame,t=intro.amount;
-  const cam=t>0&&box&&ctx?pushIn(t):camera;
-  scene.style.transform='translate3d('+(cam.x+cam.zoom*frame.x)+'px,'+(cam.y+cam.zoom*frame.y)+'px,0) scale('+cam.zoom+')';
-  scene.style.opacity=ctx?1-ramp(.32,.66,t):1;
-  document.body.classList.toggle('returning',!focusYear()&&t>.06);
-  current.style.opacity=entering?ramp(.52,.88,t):1;
-
+  const cam=(t>0||focusYear())&&t<1&&box&&ctx?Valley.approach(box,frame,camera,t,annual,guide):camera;
+  const {cx=0,cy=0,roll=0}=cam;
+  if(t<.6){
+    const dx=cam.x+cam.zoom*frame.x-cx,dy=cam.y+cam.zoom*frame.y-cy;
+    scene.style.transform='translate3d('+cx+'px,'+cy+'px,0) rotate('+roll+'rad) translate('+dx+'px,'+dy+'px) scale('+cam.zoom+')';
+  }
+  scene.style.opacity=ctx?1-ramp(.16,.58,t):1;
+  const home=mode==='home',out=home&&t>0;
+  document.body.classList.toggle('returning',out);
+  const captions=ramp(.01,.19,t);
+  labels.style.opacity=title.style.opacity=1-captions;
+  if(t===0){title.style.opacity='';labels.style.opacity=''}
+  current.style.opacity=ramp(.60,.94,t);
+  current.inert=out||t<.67;
+  if(focusYear()||out){
+    const show=ramp(.43,.78,t);
+    reader.style.opacity=show;
+    reader.style.transform='translate3d(0,'+(1-show)*(frame.portrait?48:12)+'px,0)';
+    reader.inert=out||show<.1;
+    title.inert=!home||camera.zoom>1.1;
+    if(!home&&t===1)title.hidden=true;
+  }else{
+    reader.style.opacity=reader.style.transform='';
+    reader.hidden=home;reader.inert=false;
+    if(home)current.hidden=true;
+  }
   if(!ctx)return;
   ctx.globalAlpha=1;
   ctx.clearRect(0,0,w,h);
-  if(t<.6){
-    const fade=1-ramp(.2,.59,t);
-    Brush.sky(ctx,elapsed,frame,cam);
+  if(t<.55){
+    const fade=1-ramp(.04,.51,t);
+    ctx.save();
+    ctx.translate(cx,cy);ctx.rotate(roll);ctx.translate(-cx,-cy);
+    Brush.sky(ctx,elapsed,frame,cam,fade);
     overviewFlow(cam,fade);
     drawLights(cam,fade);
+    ctx.restore();
   }
   if((t>0||focusYear())&&box)drawValley(t,cam);
   else Valley.hide();
@@ -300,9 +359,11 @@ function drawLights(cam,fade){
   const {w,h,scale}=frame;
   const depthScale=G.clamp(Math.sqrt(scale*cam.zoom),.64,1.65);
   const light=pointer.strength;
-  for(const p of (focusYear()?pool:visible)){
-    const {x,y}=cam===camera?p:G.project(G.point(p.year+p.t,frame.portrait,p.u),frame,cam);
-    if(x<-25||x>w+25||y<-25||y>h+25)continue;
+  const still=cam===camera;
+  for(const p of (still?visible:pool)){
+    const {x,y}=still?p:G.project(p,frame,cam);
+    if(!cam.roll&&(x<-25||x>w+25||y<-25||y>h+25))continue;
+    const alpha=!still&&p.year===focus?fade*(1-ramp(.035,.25,intro.amount)):fade;
     const depth=(p.year+p.t-2004)/23;
     const phase=depth*17.9-elapsed*1.34+.98*p.u+.14*Math.sin(p.phase);
     const wave=(.5+.5*Math.cos(phase))**10;
@@ -315,18 +376,18 @@ function drawLights(cam,fade){
     if(gleam>.17){
       const length=size*(6+gleam*10),thickness=size*(2+gleam*3);
       ctx.save();ctx.translate(x,y);ctx.rotate(p.angle);
-      dab(glint,0,0,length,thickness,gleam*fade);
+      dab(glint,0,0,length,thickness,gleam*alpha);
       ctx.restore();
     }
-    if(power>.28)dab(halo,x,y,size*9,size*5,power*.46*fade);
+    if(power>.28)dab(halo,x,y,size*9,size*5,power*.46*alpha);
     const r=size*(.8+.47*gleam);
-    dab(glint,x,y,r*7,r*5,(brightness*.38+gleam*.52)*fade);
+    dab(glint,x,y,r*7,r*5,(brightness*.38+gleam*.52)*alpha);
   }
   if(hovered&&cam===camera)ring(hovered);
 }
 const pointer={x:0,y:0,sx:0,sy:0,strength:0,target:0};
 function nearest(x,y,touch=false){
-  if(!ctx||(!focusYear()&&intro.amount>0)||(focusYear()&&intro.amount<.9))return null;
+  if(!ctx||Math.abs(intro.cross)>.12||(!focusYear()&&intro.amount>0)||(focusYear()&&intro.amount<.9))return null;
   let best=null,limit=(focusYear()?touch?24:17:touch?19:12)**2;
   for(const item of visible){
     const d=(item.x-x)**2+(item.y-y)**2;
@@ -379,7 +440,7 @@ stage.addEventListener('pointermove',e=>{
   const p=fingers.size>1?midpoint():fingers.get(e.pointerId);
   if(Math.hypot(p.x-drag.x,p.y-drag.y)>5)drag.moved=true;
   if(!drag.moved)return;
-  if(focusYear())return;
+  if(focusYear()||intro.amount>0)return;
   const c=drag.cam,z=G.clamp(c.zoom*(p.gap?p.gap/drag.gap:1),1,2.7);
   move({zoom:z,x:p.x+(c.x-drag.x)*z/c.zoom,y:p.y+(c.y-drag.y)*z/c.zoom},0);
 });
@@ -392,7 +453,7 @@ function release(e){
   const tap=drag&&!drag.moved&&e.type==='pointerup'&&e.target===water;
   grab(true);
   if(!tap)return;
-  if(!focusYear()&&intro.amount>0||focusYear()&&intro.amount<.9)return;
+  if(Math.abs(intro.cross)>.12||!focusYear()&&intro.amount>0||focusYear()&&intro.amount<.9)return;
   const p=nearest(e.clientX,e.clientY,e.pointerType!=='mouse');
   if(p)announce('select',p);
   else if(mode!=='home')announce('dismiss');
@@ -418,7 +479,7 @@ let last=0,raf=0;
 function animate(now){
   raf=0;
   if(idle())return;
-  if(now-last>=1000/48){
+  if(transition||now-last>=1000/48){
     const dt=Math.min((now-last)*.001,.06);
     elapsed+=dt;last=now;
     const step=1-Math.exp(-dt*12);
@@ -427,14 +488,18 @@ function animate(now){
       pointer.sx+=(pointer.x-pointer.sx)*step;
       pointer.sy+=(pointer.y-pointer.sy)*step;
     }
-    if(!motion?.isActive()&&!transition?.isActive())draw();
+    if(transition){
+      transition.progress(prevFrame?Math.min(now-prevFrame,34):0);
+      prevFrame=now;
+    }
+    if(!motion?.isActive())draw();
   }
   raf=requestAnimationFrame(animate);
 }
 function sync(){
   if(idle()){
     pointer.strength=0;last=0;
-    motion?.progress(1);transition?.progress(1);draw();
+    motion?.progress(1);transition?.progress(Infinity);draw();
   }else if(!raf)raf=requestAnimationFrame(animate);
   const p=paused||reduced.matches;
   document.body.classList.toggle('still',p);
@@ -449,6 +514,16 @@ reduced.addEventListener('change',sync);
 window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',sync);
 resize();sync();
+// Pay setup and upload costs between interactions, not on the first draw.
+const defer=window.requestIdleCallback||((f)=>setTimeout(f,65));
+const queue=[...new Set([2008,2015,2024,2004,2026,...Array.from({length:23},(_,i)=>2004+i)])];
+function prepareNext(){
+  if(!queue.length)return;
+  if(document.hidden){document.addEventListener('visibilitychange',prepareNext,{once:true});return}
+  if(!transition&&!motion?.isActive())Valley.warm(queue.shift(),frame);
+  if(queue.length)setTimeout(()=>defer(prepareNext),95);
+}
+defer(prepareNext);
 window.RIVER={view,highlight,layout,move,at,resize,nearest,course,
   get webgl(){return Valley.ready},get approach(){return intro.amount},get camera(){return {...target}},get paused(){return idle()},get elapsed(){return elapsed},
   get points(){return visible},get total(){return pool.length}};

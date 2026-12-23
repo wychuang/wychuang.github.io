@@ -262,9 +262,11 @@ function show(next,{push=false,restore=null,keep=false,initial=false,replay=fals
   document.querySelectorAll('header [data-go]').forEach(n=>n.dataset.go===nav?n.setAttribute('aria-current','page'):n.removeAttribute('aria-current'));
   document.body.dataset.mode=mode;
   document.body.classList.toggle('reading',!home);
-  intro.hidden=!home;
-  reader.hidden=home;
-  $('steps').hidden=!r;
+  const flight=y>=2004||R.approach>0;
+  if(home||y<2004)intro.hidden=!home;
+  if(!home||!flight)reader.hidden=home;
+  if(!home)reader.inert=false;
+  if(!home||!flight)$('steps').hidden=!r;
   if(!home){
     const back=stack.at(-1);
     $('back').querySelector('span').textContent=back?activeTitle(back.s):'河流全景';
@@ -282,16 +284,17 @@ function show(next,{push=false,restore=null,keep=false,initial=false,replay=fals
     }else if(!restore&&mode==='people')$('archive-query').focus({preventScroll:true});
     else if(!stepFocused&&(!timeline.contains(prevFocus)||!useKeys())&&!initial)$('dismiss').focus({preventScroll:true});
     if(!useKeys()&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!initial){
-      if(wasHome)gsap.fromTo(reader,{opacity:0,y:10},{opacity:1,y:0,delay:y>=2004&&!R.paused ? .65 : 0,duration:.33,ease:'power3.out',overwrite:true});
-      else if(!keep)gsap.fromTo(article,{opacity:.45,y:5},{opacity:1,y:0,duration:.2,ease:'power3.out',overwrite:true});
+      if(wasHome&&!flight)gsap.fromTo(reader,{opacity:0,y:10},{opacity:1,y:0,duration:.33,ease:'power3.out',overwrite:true});
+      else if(!wasHome&&!keep)gsap.fromTo(article,{opacity:.45,y:5},{opacity:1,y:0,duration:.2,ease:'power3.out',overwrite:true});
     }
   }else{
     gsap.killTweensOf([reader,article]);gsap.set([reader,article],{clearProps:'transform,opacity'});
-    article.replaceChildren();
+    if(!flight)article.replaceChildren();
   }
   markTimeline(y,r);
   if(home)pins();
-  else $('river-labels').replaceChildren();
+  else if(!flight||R.paused||useKeys())$('river-labels').replaceChildren();
+  $('river-labels').inert=!home;
   R.view(mode,y,restore?.view||(home&&!initial&&homeView?homeView:null),r?.id,state.member);
   if(home&&!initial){
     const newPin=openedBy?.dataset.person&&$('river-labels').querySelector('[data-person="'+openedBy.dataset.person+'"]');

@@ -35,6 +35,83 @@
     const side=j=>mix(a[j],b[j],v);
     return {x:mix(side(1),side(3),u),y:mix(side(2),side(4),u)};
   }
+  // One connected reach per edition, from the upper stream to the estuary.
+  // Each survey lists [west bank, east bank] in hundredths of a valley unit.
+  // The first pair is shared with the previous reach. Each pair marks one quarter of a year.
+  const sections=[
+    [-88,11, -83,16, -54,39, -31,71],       // 2004 source, east-opening gorge
+    [-15,90,  -8,99, -25,98, -69,83],       // 2005 right-hand elbow
+    [-95,39,-101,12, -93, 6, -82,26],       // 2006 cut beneath the outer cliff
+    [-59,48, -30,63,  -4,84, -10,99],
+    [-37,93, -76,68, -94,19, -87, 8],       // 2008 left bend at the pavilion
+    [-63,44, -20,85, -29,99, -62,93],
+    [-96,70, -99,27, -84,20, -51,55],
+    [-30,84,  -9,89, -48,85, -75,54],
+    [-61,68, -78,45, -66,72, -70,86],       // 2012 quiet inlet
+    [-88,78, -71,56, -70,10, -44,62],
+    [-69,54, -51,81,   4,91,  -3,98],
+    [-14,94, -51,84, -59,45, -82,36],
+    [-97, 8, -88,35, -52,81, -45,98],
+    [-24,89, -10,99, -41,91, -73,62],
+    [-94,42,-100,66, -91,94, -56,99],       // 2018 broad outer basin
+    [-28,83, -23,65, -34,81, -66,94],
+    [-92,73, -84,17, -90, 9, -74,58],
+    [-51,86,  -1,98,  -6,73, -54,43],
+    [-83,56, -96,20, -73,27, -38,73],
+    [-23,96, -49,99, -39,77, -14,90],
+    [-34,93, -81,73, -96,55, -97,22],       // 2024 long descending spur
+    [-92,47, -85,89, -54,98, -23,91],
+    [-48,96, -83,79, -82,53, -93,69],
+    [-96,96]
+  ];
+  function shore(date){
+    const t=clamp((date-2004)*4,0,92),i=Math.floor(t),s=t-i;
+    const at=(k,j)=>{k=clamp(k,0,92);return .01*sections[k>>2][2*(k%4)+j]};
+    function edge(j){
+      const a=at(i-1,j),b=at(i,j),c=at(i+1,j),d=at(i+2,j);
+      return b+s*.5*(c-a+s*(2*a-5*b+4*c-d+s*(3*(b-c)+d-a)));
+    }
+    // The measured painted widths and direction of turn carry through the
+    // camera tilt. The table supplies the coves too small for the illustration.
+    const p=point(date,false,0),q=point(date,false,1);
+    const back=point(date-.45),ahead=point(date+.45);
+    const span=Math.hypot(p.x-q.x,p.y-q.y);
+    const width=clamp(.90+.00084*span,.9,1.11);
+    const turn=clamp(((p.x+q.x)-(back.x+ahead.x))*.0018,-.122,.122);
+    const crag=(v)=>.018*Math.sin(t*2.94+v)+.009*Math.sin(t*7.6+v*1.3)+.004*Math.cos(t*14-v);
+    const left=edge(0),right=edge(1),x=(left+right)*.5+turn,w=(right-left)*.5*width;
+    return [x-w+crag(1),x+w+crag(4)];
+  }
+  // Retain the same cross-section coordinate in the painting and in relief.
+  function channel(date,u){
+    const [left,right]=shore(date);
+    return mix(right,left,u);
+  }
+  // Low islands only where a pair of navigable channels fits. Each island
+  // has a centre date, half-length, lateral position, drift, width and bow.
+  const islands=[
+    [2012.28,.113,-.29,.041,.102,-.054],
+    [2012.75,.151, .19,-.04,.126, .042],
+    [2018.48,.242,-.05,.159,.207, .067],
+    [2025.43,.196, .25,.085,.116,-.095]
+  ].map(([at,len,x,dx,width,bow])=>({at,len,x,dx,width,bow}));
+  function islandEdge(a,v){
+    const x=a.x+a.dx*v+a.bow*(1-v*v);
+    const span=a.width*Math.sqrt(Math.max(0,1-v*v))*(1-.28*v+.063*Math.sin(11*v));
+    return [x,span];
+  }
+  function passage(date,u,low,high){
+    // Include the foreshortened upstream shadow of the trees in the clearance.
+    const a=islands.find(s=>Math.abs(date-s.at+.027)<s.len+.085);
+    if(a){
+      const [mid,r]=islandEdge(a,(date-a.at+.027)/(a.len+.085));
+      const left=mid-r-.069,right=mid+r+.069;
+      const width=high-right+left-low,d=u*width;
+      if(d<high-right)return {wx:high-d,lo:right,hi:high};
+      return {wx:low+width-d,lo:low,hi:left};
+    }
+    return {wx:mix(high,low,u),lo:low,hi:high};
+  }
   function frame(w,h){
     const portrait=w<=h;
     const width=portrait?863:1836,height=portrait?1823:857;
@@ -137,8 +214,14 @@
     for(const [year,items] of groups){
       const guide=special[year-2004],rand=seed(year*13);
       items.sort((a,b)=>(b.id===guide)-(a.id===guide));
-      const group=distribute(items,(t,u)=>point(year+t,portrait,u),rand,guide);
+      // Use the miniature's distances to avoid a second shuffle on arrival.
+      // Keep identities and coordinates stable on rotation and on the way back.
+      const group=distribute(items,(t,u)=>{
+        const [lo,hi]=shore(year+t);
+        return {x:passage(year+t,u,lo,hi).wx,y:t*1.42};
+      },rand,guide);
       for(const p of group){
+        Object.assign(p,point(year+p.t,portrait,p.u));
         const q=point(year+p.t+.01,portrait,p.u);
         p.angle=Math.atan2(q.y-p.y,q.x-p.x);
         p.phase=rand()*Math.PI*2;
@@ -148,6 +231,6 @@
     }
     return all;
   }
-  const api={clamp,point,frame,project,unproject,step,constrain,stops,special,members,map,seed,distribute};
+  const api={clamp,point,shore,channel,islands,islandEdge,passage,frame,project,unproject,step,constrain,stops,special,members,map,seed,distribute};
   if(typeof module!=='undefined')module.exports=api;else root.RIVER_GEOMETRY=api;
 })(globalThis);
