@@ -1,4 +1,4 @@
-// Chinese display names and six thematic comparisons, distinct from the original annual lists.
+// Editorial copy. Each excerpt is keyed to its credited TIME profile in data.js.
 window.RIVER_CONTENT={
   "details": {
     "39": "2003 年 4 月商店开张时，乔布斯预计一年能卖出一亿首歌。到报道前一个月，实际销量才过半。即便如此，已经有数千万次下载让听众愿意为一首歌付 99 美分。",
@@ -121,179 +121,437 @@ window.RIVER_CONTENT={
     "Dario Amodei and Daniela Amodei": "达里奥 / 丹妮拉·阿莫代伊",
     "Neal Mohan": "尼尔·莫汉",
     "Cao Fei": "曹斐",
-    "Yiyun Li": "李翊云"
+    "Yiyun Li": "李翊云",
+    "Bono": "博诺",
+    "Ngozi Okonjo-Iweala": "恩戈齐·奥孔乔-伊韦阿拉",
+    "Chloé Zhao": "赵婷",
+    "Angeline Murimirwa": "安杰琳·穆里米尔瓦",
+    "John Mather": "约翰·马瑟",
+    "Gregory L. Robinson": "格雷戈里·罗宾逊",
+    "April Capone": "埃普丽尔·卡彭",
+    "Mary-Claire King": "玛丽-克莱尔·金",
+    "Bobby Shriver": "鲍比·施赖弗",
+    "Richard Corliss": "理查德·科利斯",
+    "Chelsea Clinton": "切尔西·克林顿",
+    "Jim Lovell": "吉姆·洛弗尔",
+    "Risa Wechsler": "丽莎·韦克斯勒",
+    "Mezon Almellehan": "梅宗·阿勒梅勒汉",
+    "John Bogle": "约翰·博格",
+    "Eliot Spitzer": "艾略特·斯皮策",
+    "Shonda Rhimes": "珊达·莱梅斯",
+    "Sandra Oh": "吴珊卓",
+    "Cecile Richards": "塞西尔·理查兹",
+    "Nancy Pelosi": "南希·佩洛西",
+    "Janet Yellen": "珍妮特·耶伦",
+    "Christine Lagarde": "克里斯蒂娜·拉加德",
+    "Miley Cyrus": "麦莉·赛勒斯",
+    "Dolly Parton": "多莉·帕顿",
+    "Gabrielle Union": "加布里埃尔·尤尼恩",
+    "BTS": "防弹少年团",
+    "Halsey": "海尔希",
+    "Hakeem Jeffries": "哈基姆·杰弗里斯",
+    "Tony Elumelu": "托尼·埃卢梅卢",
+    "Aliko Dangote": "阿里科·丹格特",
+    "Mila Kunis": "米拉·库尼斯",
+    "Zoe Saldaña": "佐伊·索尔达娜",
+    "Elliot Page": "艾利奥特·佩吉",
+    "Raquel Willis": "拉奎尔·威利斯",
+    "Beth Ford": "贝丝·福特",
+    "Larry Fink": "拉里·芬克",
+    "Tim Cadogan": "蒂姆·卡多根",
+    "Sarah Friar": "萨拉·弗莱尔"
   },
   "routes": [
     {
       "id": "machines",
-      "title": "从互联网产品到 AI 算力",
-      "lead": "从 iPod 到 ChatGPT，谁在做产品，谁在造芯片？",
-      "text": "乔布斯用数字音乐商店和播放器开拓新市场，扎克伯格用社交平台连接用户。奥特曼推动聊天模型进入公众生活，黄仁勋提供训练模型的处理器，魏哲家负责芯片制造与封装。五个案例把日常产品和背后的计算能力放在一起，帮助理解科技产业的分工。",
-      "people": [
-        [
-          "Steve Jobs",
-          2004
-        ],
-        [
-          "Mark Zuckerberg",
-          2011
-        ],
-        [
-          "Sam Altman",
-          2023
-        ],
-        [
-          "Jensen Huang",
-          2024
-        ],
-        [
-          "C.C. Wei",
-          2026
-        ]
-      ],
-      "note": "这是主题比较，不表示单线技术传承。2024年黄仁勋文章由扎克伯格撰写，2026年魏哲家文章由黄仁勋撰写。"
+      "label": "科技产业",
+      "title": "从一条求助帖到一座芯片厂",
+      "lead": "2011 年，一位市长为扎克伯格写下评语。13 年后，扎克伯格为黄仁勋撰文。再过两年，黄仁勋把笔墨留给了谁？",
+      "parts": [
+        {
+          "id": 705,
+          "who": "扎克伯格",
+          "body": "卡彭市长原本只想用 Facebook 联系亲友和选民。一天，她看见居民卡洛斯在求助，他需要一颗肾。后来给他捐肾的，正是读到帖子的市长。",
+          "quote": "Would I have been his donor without Facebook?"
+        },
+        {
+          "id": 2001,
+          "who": "黄仁勋",
+          "body": "扎克伯格记得，同行都在忙着做移动设备时，黄仁勋还在为游戏画面做更强的芯片。多年后，训练大语言模型也用上了这些芯片。",
+          "quote": "He started with a belief in building powerful, parallelizable compute"
+        },
+        {
+          "id": 2162,
+          "who": "魏哲家",
+          "body": "黄仁勋和魏哲家相识二十多年。他写到，台积电把多块芯片封装在一起，让它们协同工作。英伟达的 AI 超级计算机靠的正是这一点。",
+          "quote": "This evolution made Nvidia’s AI supercomputers possible"
+        }
+      ]
     },
     {
       "id": "life",
-      "title": "从基础研究到疫苗与基因治疗",
-      "lead": "实验室里的发现，怎样变成一针疫苗，或一个婴儿的治疗方案？",
-      "text": "沙尔庞捷和杜德纳开发了能删除或加入遗传物质的基因编辑工具，考里科的研究帮助mRNA新冠疫苗投入使用。2026年的文章介绍医生团队如何在六个月内，为一名患罕见代谢病的婴儿完成个体化基因编辑治疗。三个案例展示了研究工具、预防接种和临床治疗的不同进展。",
-      "people": [
-        [
-          "Emmanuelle Charpentier & Jennifer Doudna",
-          2015
-        ],
-        [
-          "Katalin Kariko",
-          2021
-        ],
-        [
-          "Kiran Musunuru and Rebecca Ahrens-Nicklas",
-          2026
-        ]
-      ],
-      "note": "mRNA疫苗与CRISPR基因编辑属于不同技术。2026年文章中的婴儿治疗发生于2025年，不代表适用于所有患者的成熟疗法。"
+      "label": "生命科学",
+      "title": "杜德纳记住的两件小事",
+      "lead": "与沙尔庞捷共同入选后，杜德纳为六篇人物文章执笔。读其中两篇，一篇写她自己胳膊上的针眼，另一篇写一个孩子的脚步。",
+      "parts": [
+        {
+          "id": 1105,
+          "who": "沙尔庞捷与杜德纳",
+          "body": "2015 年，遗传学家玛丽-克莱尔·金把两位科学家写进同一篇文章。她回顾了基因编辑工具的诞生，直言人们才刚开始想象它会带来什么。",
+          "quote": "the implications of which we are just beginning to imagine",
+          "member": 1
+        },
+        {
+          "id": 1734,
+          "who": "考里科",
+          "body": "杜德纳低头找过，打完两针疫苗的痕迹已经看不见了。她写起考里科的三十年研究，早年很少有人相信，mRNA 也能派上这样的用场。",
+          "quote": "I can no longer find the spot on my arm"
+        },
+        {
+          "id": 2167,
+          "who": "穆苏努鲁与阿伦斯-尼克拉斯",
+          "body": "2025 年，两位医生带领团队为患罕见代谢病的婴儿 KJ 争取时间。半年内，团队就为 KJ 设计、测试了专门的治疗方案，并给他用上了。杜德纳写下这篇文章时，他已经回家，刚学会走路。",
+          "quote": "Baby KJ is now home with his family and recently took his first steps."
+        }
+      ]
     },
     {
       "id": "planet",
-      "title": "气候行动与生态保护",
-      "lead": "从小岛国到亚马孙河流域，谁在为自己的家园发声？",
-      "text": "戈尔通过电影普及全球变暖科学，通贝里组织学生气候抗议，莫特利要求国际社会正视小岛国的气候风险。洪格里亚研究用微生物减少化肥依赖，卡纳基里与妇女组织为河流争取法律权利。五个案例分别涉及公共讨论、国际责任、农业生产和自然保护。",
-      "people": [
-        [
-          "Al Gore",
-          2007
-        ],
-        [
-          "Greta Thunberg",
-          2019
-        ],
-        [
-          "Mia Mottley",
-          2022
-        ],
-        [
-          "Mariangela Hungria",
-          2026
-        ],
-        [
-          "Mari Luz Canaquiri Murayari",
-          2026
-        ]
-      ],
-      "note": "这些是同时存在的不同方向，人物年份不表示气候行动的阶段顺序。河流权利涉及秘鲁的具体法院裁决。"
+      "label": "气候风险",
+      "title": "一场飓风能卷走多少家底？",
+      "lead": "从美国国会附近的一场谈判，到巴巴多斯总理的提问。沿着三篇评语的署名，看看谁在争取减债，谁在追问衡量财富的标准。",
+      "parts": [
+        {
+          "id": 64,
+          "who": "博诺",
+          "body": "2000 年，美国一名议员说，给发展中国家减债，能谈到 2 亿美元就该庆祝了。同行的施赖弗记得，U2 主唱博诺当场坚持要兑现先前承诺的全部 4.35 亿美元。",
+          "quote": "No, we need the full $435 million."
+        },
+        {
+          "id": 1049,
+          "who": "奥孔乔-伊韦阿拉",
+          "body": "为尼日利亚争取减债时，她结识了博诺。博诺写道，她第一次出任财政部长就要面对 300 亿美元债务。后来趁油价上涨，她回购并注销了其中一大笔。",
+          "quote": "I couldn’t be prouder to work for her."
+        },
+        {
+          "id": 1787,
+          "who": "莫特利",
+          "body": "八年后，奥孔乔-伊韦阿拉写起巴巴多斯总理莫特利。一个岛国的人均收入可能并不低，可是一场飓风就能毁掉多年积累。只看收入，能看见这种风险吗？",
+          "quote": "one climate-change-induced hurricane can take a significant toll on that wealth."
+        }
+      ]
     },
     {
       "id": "attention",
-      "title": "从电视与唱片到网络视频",
-      "lead": "从奥普拉的读书会到 MrBeast 的视频，观众是怎么聚起来的？",
-      "text": "奥普拉通过脱口秀和读书会聚集观众，考威尔借电视选秀影响歌手的走红，斯威夫特以创作歌曲吸引听众。MrBeast则把网络视频、制作团队和公益项目结合起来。比较这几篇文章，可以看见创作者怎样接触观众，以及传播和制作方式有哪些变化。",
-      "people": [
-        [
-          "Oprah Winfrey",
-          2004
-        ],
-        [
-          "Simon Cowell",
-          2004
-        ],
-        [
-          "Taylor Swift",
-          2010
-        ],
-        [
-          "MrBeast",
-          2023
-        ],
-        [
-          "MrBeast",
-          2026
-        ]
-      ],
-      "note": "电视、唱片和网络视频至今并存。MrBeast的2023年与2026年文章分别由马克·罗伯和杰夫·普罗布斯特撰写。"
+      "label": "电影",
+      "title": "没学过武术，李安为什么选她？",
+      "lead": "先读影评人写的章子怡，再读章子怡回忆试镜。15 年后，李安也成了撰文人，他写下了自己在赵婷的电影里看见的东西。",
+      "parts": [
+        {
+          "id": 160,
+          "who": "章子怡",
+          "body": "在《卧虎藏龙》里，玉娇龙从任性少女变成了意志坚定的侠女。影评人科利斯记得她一步步的变化。等他写下这篇文章，章子怡已经拍完了《英雄》和《十面埋伏》。",
+          "quote": "a girlish petulance that ripened into mature strength"
+        },
+        {
+          "id": 248,
+          "who": "李安",
+          "body": "第二年，章子怡自己讲起那次试镜。她当时 20 岁，只演过一部《我的父亲母亲》，从没学过武术。她觉得自己演不了。李安看见了她或许能做到的事。",
+          "quote": "He still gave me that chance."
+        },
+        {
+          "id": 1697,
+          "who": "赵婷",
+          "body": "李安从《骑士》写到《无依之地》。他留意到赵婷把剧情和纪实拍在一起，即使镜头只是静静地看着人物，观众也能体会他们内心的悲伤和善意。",
+          "quote": "she deftly weaves together narrative and documentary"
+        }
+      ]
     },
     {
       "id": "voice",
-      "title": "公共动员与权利争取",
-      "lead": "女孩上学、工人争取劳动保障，个人诉求怎样变成集体行动？",
-      "text": "戈尼姆用社交媒体号召埃及和平抗议，马拉拉在遭枪击后继续争取女孩受教育权，伯克帮助性侵幸存者发声。韦尔塔长期组织农场工人争取劳动保障，沙阿则从地方治理走向尼泊尔总理。把这些经历放在一起，可以比较公众动员和正式治理各自需要什么。",
-      "people": [
-        [
-          "Wael Ghonim",
-          2011
-        ],
-        [
-          "Malala Yousafzai",
-          2013
-        ],
-        [
-          "Tarana Burke",
-          2018
-        ],
-        [
-          "Dolores Huerta",
-          2026
-        ],
-        [
-          "Balendra Shah",
-          2026
-        ]
-      ],
-      "note": "这些人物所在国家、制度和目标各不相同，跨年并列不表示同一场运动，也不意味着关注自然会转化为治理成绩。"
+      "label": "女孩上学",
+      "title": "她们怎样回到教室？",
+      "lead": "马拉拉再次入选时，给她写评语的是一位住在难民营里的女孩。十年后，马拉拉写了另一位曾为学费发愁的女孩。",
+      "parts": [
+        {
+          "id": 977,
+          "who": "马拉拉",
+          "body": "11 岁时，马拉拉在 BBC 乌尔都语网站上写日记。她想当医生，也写自己害怕塔利班。校车上遇袭之后，切尔西·克林顿在评语里报了一个消息，她又回学校了。",
+          "quote": "Malala is now where she wants to be: back in school."
+        },
+        {
+          "id": 1181,
+          "who": "马拉拉再次入选",
+          "body": "梅宗在约旦扎阿塔里难民营见过马拉拉。她写到，父母一直鼓励自己读书，她和朋友也在营里找其他女孩聊天，劝她们一起坚持上学。",
+          "quote": "Spending time with Malala Yousafzai made me stronger."
+        },
+        {
+          "id": 2082,
+          "who": "穆里米尔瓦",
+          "body": "马拉拉写道，津巴布韦女孩穆里米尔瓦拿到了包学费和住宿费的奖学金。在学校吃饭，她还会担心家人今天有没有吃上饭。后来，她成了资助她的机构 CAMFED 的负责人。",
+          "quote": "whether her family had eaten that day."
+        }
+      ]
     },
     {
       "id": "now",
-      "title": "2026 年的技术与公共服务",
-      "lead": "用蚊子防登革热，用微生物少施化肥。今年还有哪些研究走出了实验室？",
-      "text": "魏哲家推进芯片制造与封装，医生团队为罕见病婴儿设计个体化基因治疗，莫雷拉利用携带沃尔巴克氏菌的蚊子防控登革热。洪格里亚用土壤微生物减少化肥依赖，泰森参与建成鲁宾天文台。五个案例把新技术放回制造、医疗、农业和科学观测的具体工作中。",
-      "people": [
-        [
-          "C.C. Wei",
-          2026
-        ],
-        [
-          "Kiran Musunuru and Rebecca Ahrens-Nicklas",
-          2026
-        ],
-        [
-          "Luciano Moreira",
-          2026
-        ],
-        [
-          "Mariangela Hungria",
-          2026
-        ],
-        [
-          "Tony Tyson",
-          2026
-        ]
-      ],
-      "note": "这些是2026年4月公布的年度主榜案例，部分工作或成果发生于往年。不作实时新闻流。"
+      "label": "天文观测",
+      "title": "造一台望远镜，要等多久？",
+      "lead": "前两篇说的是同一台韦布望远镜，一篇写在发射前，一篇写在升空后。第三篇把目光移回地面，看看智利的另一台望远镜准备拍什么。",
+      "parts": [
+        {
+          "id": 366,
+          "who": "马瑟",
+          "body": "阿波罗 13 号指令长洛弗尔写起韦布项目的科学家马瑟。文章里还预计 2013 年发射。真正看到火箭点火，人们一直等到了 2021 年 12 月 25 日。",
+          "quote": "The Webb telescope, set for launch in 2013",
+          "source": "https://science.nasa.gov/missions/webb/nasas-webb-telescope-launches-to-see-first-galaxies-distant-worlds/",
+          "sourceName": "NASA 发射记录"
+        },
+        {
+          "id": 1834,
+          "who": "罗宾逊",
+          "body": "韦布已经在太空拍出清晰的照片。马瑟给项目主管罗宾逊写评语时，数起参与的科学家、工程师和其他同事，超过一万人。让这么多人一起做事，靠的是信任。",
+          "quote": "Our teams orbit around Greg, because we trust him"
+        },
+        {
+          "id": 2213,
+          "who": "托尼·泰森",
+          "body": "泰森在三十年前就想做这件事。如今，智利的鲁宾天文台要用一台 32 亿像素的相机，反复拍摄南天。把十年的照片连起来，就能看见星空怎样变化。",
+          "quote": "a 10-year time-lapse of the entire southern sky"
+        }
+      ]
     }
   ],
-  "longView": [
-    "先看科技这组案例。2004年的乔布斯把播放器和付费音乐商店结合，2011年的扎克伯格用社交平台连接用户，2023年的奥特曼让聊天模型进入公众生活。接着看2024年的黄仁勋和2026年的魏哲家，关注点就到了处理器、芯片制造与封装。把这些年份放在一起，可以从我们使用的产品，追到支撑产品运行的公司与技术。",
-    "医学的变化常常需要更长时间。2021年考里科的条目，背后是数十年的mRNA研究；2026年的基因编辑医生团队，则用六个月为一名罕见病婴儿设计并实施治疗。入选年份标记的是这些工作受到关注的时刻。读前后的年份，才能看见长期积累怎样变成疫苗或一次具体治疗。",
-    "还要留意名单里不熟悉的名字。洪格里亚研究土壤微生物，莫雷拉利用携带沃尔巴克氏菌的蚊子防控登革热；他们的工作关系到粮食和日常健康。人物背后还站着团队、医护、工程师、社区组织和使用这些技术的人。TIME100保留了一家媒体每年的选择，名单之外仍有大量维持社会运转的工作。"
+  "pairs": [
+    {
+      "label": "吴珊卓与珊达·莱梅斯",
+      "title": "一位演戏，一位写台词",
+      "parts": [
+        {
+          "id": 319,
+          "body": "2007 年，吴珊卓回忆三年前试镜《实习医生格蕾》的那一天。她当时想，不管别人喜不喜欢我的表演，至少编剧莱梅斯会懂我。",
+          "quote": "But she didn't just get me, she got everybody."
+        },
+        {
+          "id": 1467,
+          "body": "12 年后，莱梅斯写到自己有多喜欢给吴珊卓写台词。在她听来，吴珊卓读剧本，连每个音节都要找到合适的音调。",
+          "quote": "She treats dialogue like notes of music"
+        }
+      ]
+    },
+    {
+      "label": "麦莉·赛勒斯与多莉·帕顿",
+      "title": "教母眼里的女孩，女孩眼里的教母",
+      "parts": [
+        {
+          "id": 1043,
+          "body": "帕顿看着赛勒斯长大。她知道，观众总想让赛勒斯留在电视剧的角色里，年轻的歌手却已经觉得喘不过气来。",
+          "quote": "She knows what she’s doing."
+        },
+        {
+          "id": 1662,
+          "body": "人们常说最好别去见自己的偶像。赛勒斯偏偏希望每个人都去见见她的教母帕顿，因为她比人们想象的还好。",
+          "quote": "I am happy to share her with the world."
+        }
+      ]
+    },
+    {
+      "label": "米歇尔·奥巴马与奥普拉",
+      "title": "去米歇尔家吃晚饭",
+      "lead": "14 年里，米歇尔两次为奥普拉撰文。她们互换位置的那一次，奥普拉写起了一顿家常饭。",
+      "parts": [
+        {
+          "id": 421,
+          "body": "2008 年，美国总统竞选还在进行，米歇尔写起奥普拉对自己和丈夫的支持，也写她怎样让不同出身的观众听到彼此的经历。",
+          "quote": "Oprah is a wonderful friend and an incredible force."
+        },
+        {
+          "id": 560,
+          "body": "奥普拉记得第一次去奥巴马家吃晚饭。两人都忙了一天，她以为会叫外卖。走进厨房一看，米歇尔正有条不紊地做鲜虾蔬菜意面。",
+          "quote": "I figured there would be takeout"
+        },
+        {
+          "id": 1775,
+          "body": "这一回，米歇尔把场景换到了客厅。哪怕只是在家里喝杯酒、聊聊近况，奥普拉也能听出你没说出口的话。她自己肯敞开心扉，让你也愿意把心里话说出来。",
+          "quote": "Oprah has always had that uncanny ability to open us up"
+        }
+      ]
+    },
+    {
+      "label": "伯克与尤尼恩",
+      "title": "拍戏间隙，她们聊了什么？",
+      "parts": [
+        {
+          "id": 1455,
+          "body": "伯克来客串尤尼恩的电视剧时，两人在拍摄间隙坐下来，谈的是怎样让更多遭受性暴力的人有机会讲出自己的经历。",
+          "quote": "When I first met Tarana Burke, I found a kindred spirit"
+        },
+        {
+          "id": 1620,
+          "body": "两年后，伯克写到朋友尤尼恩为职场里的不公发声。她说，在公众面前和私底下，尤尼恩始终是同一个人。",
+          "quote": "Gab’s commitment to authenticity is without compromise."
+        }
+      ]
+    },
+    {
+      "label": "防弹少年团与海尔希",
+      "title": "一起录音的人",
+      "parts": [
+        {
+          "id": 1491,
+          "body": "海尔希写舞台下的防弹少年团，记得他们一起笑了好久，记得相互送的礼物，连握手都有自己的暗号。",
+          "quote": "hours of laughter, secret handshakes and gifts exchanged"
+        },
+        {
+          "id": 1587,
+          "body": "一年后，组合成员回忆为《Boy With Luv》挑选合作歌手的过程。对他们来说，这个决定容易极了。",
+          "quote": "It just had to be her."
+        }
+      ]
+    },
+    {
+      "label": "耶伦与拉加德",
+      "title": "两位同行的公开场合和私人晚餐",
+      "parts": [
+        {
+          "id": 993,
+          "body": "耶伦宣誓就任美联储主席那天，拉加德松了口气。她觉得，值得高兴的还有一点，几乎没人怀疑这位女性是最合适的人选。",
+          "quote": "I confess I sighed in relief and smiled."
+        },
+        {
+          "id": 1235,
+          "body": "耶伦写拉加德怎样把收入和性别差距带进国际货币基金组织的讨论。到了文章结尾，她也写起两人一起吃饭时，朋友的风趣和直率。",
+          "quote": "whether we’re sharing a stage or a private meal."
+        }
+      ]
+    },
+    {
+      "label": "库尼斯与索尔达娜",
+      "title": "朋友眼中的演员",
+      "parts": [
+        {
+          "id": 1754,
+          "body": "索尔达娜写起库尼斯扮演过的角色，先数母亲、妻子、女儿、孙女和朋友，最后才说到了制片人和演员。",
+          "quote": "She goes all in, and she cares a great deal."
+        },
+        {
+          "id": 1842,
+          "body": "库尼斯也提到了索尔达娜演的几部大片。但说到自己最珍惜什么，她记得朋友总能让再平常的事都变有趣。",
+          "quote": "her unique ability to make any situation a hundred times more fun."
+        }
+      ]
+    },
+    {
+      "label": "卡多根与弗莱尔",
+      "title": "两位管理者谈信任",
+      "parts": [
+        {
+          "id": 2059,
+          "body": "弗莱尔写道，卡多根刚接手 GoFundMe 几天就遇上疫情。只算 2020 年上半年，平台在美国就支持了超过 17.5 万场筹款。",
+          "quote": "Offices closed overnight. Communities faced unprecedented uncertainty."
+        },
+        {
+          "id": 2166,
+          "body": "一年后，卡多根写起 OpenAI 的财务负责人弗莱尔。她让公司内外的人愿意告诉她自己究竟看到了什么，哪怕情况并不好看。",
+          "quote": "One of her greatest strengths is how she earns trust"
+        }
+      ]
+    },
+    {
+      "label": "福特与芬克",
+      "title": "农场、董事会和后台",
+      "parts": [
+        {
+          "id": 1969,
+          "body": "贝莱德的芬克写食品企业负责人福特。餐厅早就讲究从农场到餐桌，他说，福特把农场的事也带到了董事会的桌上。",
+          "quote": "We need to start at the critical beginning—with farmers."
+        },
+        {
+          "id": 2048,
+          "body": "福特记得，两位代表在台上谈消防员和建筑工人的风险。芬克示意后台的人安静，等代表下台，他又特地过去道谢。",
+          "quote": "Larry shushed folks trying to get his attention"
+        }
+      ]
+    },
+    {
+      "label": "佩吉与威利斯",
+      "title": "两本同时写下的回忆录",
+      "parts": [
+        {
+          "id": 1948,
+          "body": "威利斯高中时就看过佩吉主演的《朱诺》。两人真正熟悉起来，已经是 2023 年，那时他们都快写完自己的第一本回忆录了。",
+          "quote": "We bonded as transgender figures completing our debut memoirs."
+        },
+        {
+          "id": 2084,
+          "body": "佩吉读威利斯的回忆录，看见她把个人经历和美国黑人跨性别群体争取权利的历史写在了一起。",
+          "quote": "For Willis, writing and activism are entwined."
+        }
+      ]
+    },
+    {
+      "label": "埃卢梅卢与丹格特",
+      "title": "两位非洲企业家的来往",
+      "parts": [
+        {
+          "id": 1633,
+          "body": "丹格特写到埃卢梅卢的一项承诺，每年向非洲 1,000 位年轻创业者各投资 5,000 美元。",
+          "quote": "giving a voice of hope to millions of youths across Africa."
+        },
+        {
+          "id": 2170,
+          "body": "六年后，埃卢梅卢写了丹格特在尼日利亚建的炼油厂。说到这位朋友本人，他特地补上一句，给他打电话，总能等到回电。",
+          "quote": "can always be counted on to return a phone call."
+        }
+      ]
+    },
+    {
+      "label": "博格与斯皮策",
+      "title": "基金创办人和检察长",
+      "parts": [
+        {
+          "id": 70,
+          "body": "时任纽约州总检察长斯皮策写到博格的大学毕业论文。半个世纪过去，他觉得这位基金创办人依然守着当年写下的原则。",
+          "quote": "it is possible to do right by the customer and still do well."
+        },
+        {
+          "id": 170,
+          "body": "博格回头写斯皮策如何追查华尔街的违规行为。他希望，今后谁也没法再拿“大家都这样做”当理由。",
+          "quote": "It's O.K. because everybody else is doing it"
+        }
+      ]
+    },
+    {
+      "label": "理查兹与佩洛西",
+      "title": "曾经在同一间办公室工作",
+      "parts": [
+        {
+          "id": 768,
+          "body": "佩洛西写起理查兹推动女性健康议题的工作。她也提到，认识这位待人亲切的母亲，很容易忽略她有多坚定。",
+          "quote": "But make no mistake: her resolve is steadfast."
+        },
+        {
+          "id": 1387,
+          "body": "曾为佩洛西工作的理查兹记录了一个变化。2018 年参选美国国会议员的女性人数，几乎是两年前的两倍。",
+          "quote": "She knows it’s more important to do what’s right than what’s popular"
+        }
+      ]
+    },
+    {
+      "label": "佩洛西与杰弗里斯",
+      "title": "众议院里的前任与继任者",
+      "parts": [
+        {
+          "id": 1608,
+          "body": "杰弗里斯写到佩洛西重新当选议长后，怎样让意见分歧很大的民主党议员坐在一起，通过一项项法案。",
+          "quote": "Speaker Pelosi has brought together an ideologically diverse group of House Democrats"
+        },
+        {
+          "id": 1885,
+          "body": "等到杰弗里斯接任众议院民主党领袖，佩洛西写起他第一次以新身份在议场发表的讲话，以及那番话引发的反响。",
+          "quote": "Hakeem Jeffries became Democratic leader with the enthusiastic, unified support of House Democrats."
+        }
+      ]
+    }
   ]
 };

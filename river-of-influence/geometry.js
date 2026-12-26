@@ -1,116 +1,122 @@
-// Cross sections follow the two banks in the native coordinates of each painting.
-// The first value is elapsed editions (0 = start of 2004, 23 = end of 2026).
+// The painting is the map. A light, island or landmark has a single pair of
+// coordinates: edition + distance downstream, and fraction across the water.
+// Each row is [years from 2004, x0, y0, x1, y1] in the corresponding artwork.
 (function(root){
+  'use strict';
   const wide=[
-    [0,1244,272,1258,276],[.48,1325,282,1318,287],[.8,1415,284,1400,292],
-    [1.32,1535,295,1455,304],[1.68,1608,310,1484,315],[2,1598,324,1480,320],
-    [2.37,1520,337,1438,327],[2.83,1424,350,1380,334],[3.44,1280,360,1250,343],
-    [4,1160,366,1136,355],[4.65,1035,387,1010,363],[5.18,990,397,893,381],
-    [5.88,974,413,841,410],[6.6,993,427,872,429],[7.21,1048,443,962,458],
-    [8.05,1120,446,1060,468],[9.2,1230,451,1190,483],[10.42,1354,456,1310,497],
-    [11.6,1480,462,1425,506],[12.58,1590,465,1510,513],[13.5,1685,480,1540,530],
-    [14.5,1735,508,1510,555],[15.45,1718,542,1460,575],[16.36,1650,569,1390,585],
-    [17.2,1515,598,1270,596],[18.04,1450,653,1150,610],[19.24,1240,739,1030,639],
-    [20.5,1050,810,891,662],[21.52,851,837,737,682],[22.25,615,842,490,732],[23,336,837,282,765]
+    [0,1243,269,1241,276],[.40,1311,278,1299,286],[.82,1427,282,1415,295],
+    [1.28,1545,290,1471,306],[1.68,1617,309,1482,315],[2,1596,326,1460,322],
+    [2.36,1520,342,1424,329],[2.72,1437,350,1371,335],[3.25,1314,359,1286,341],
+    [3.65,1228,366,1189,347],[4,1153,373,1115,352],[4.32,1099,377,1036,357],
+    [4.73,1040,388,959,366],[5.14,1007,399,882,378],[5.46,997,406,837,395],
+    [5.83,1004,418,812,417],[6.13,1022,427,835,435],[6.52,1056,434,902,441],
+    [6.91,1090,438,963,461],[7.42,1131,443,1017,473],[8,1188,445,1098,481],
+    [8.54,1249,451,1157,489],[9.15,1310,451,1220,494],[9.76,1379,453,1278,502],
+    [10.35,1447,455,1330,509],[10.95,1519,458,1372,514],[11.53,1584,464,1402,522],
+    [12.18,1654,475,1422,531],[12.70,1701,488,1428,541],[13.28,1738,505,1421,550],
+    [13.90,1749,522,1398,559],[14.52,1733,547,1364,569],[15.1,1712,563,1317,578],
+    [15.65,1669,584,1265,587],[16.13,1600,606,1185,596],[16.67,1518,628,1103,603],
+    [17.20,1449,653,1027,613],[17.88,1358,694,931,627],[18.47,1276,738,867,640],
+    [19.21,1174,784,789,655],[20,1033,827,701,674],[20.66,906,846,618,688],
+    [21.42,731,849,507,709],[22.18,541,848,385,739],[23,342,842,242,769]
   ];
   const tall=[
-    [0,580,865,576,873],[.48,626,873,610,880],[1,750,883,698,903],
-    [1.8,808,907,712,909],[2.46,764,925,684,920],[3.2,650,950,612,926],
-    [4,490,967,470,949],[5,334,994,315,975],[6,250,1015,158,1000],
-    [7.04,213,1039,94,1031],[7.92,212,1063,111,1061],[8.6,268,1084,178,1095],
-    [9.6,383,1108,332,1145],[10.6,545,1139,450,1179],[11.65,664,1164,552,1207],
-    [12.7,792,1203,627,1234],[13.8,833,1255,622,1260],[14.8,811,1291,573,1289],
-    [16,742,1335,507,1310],[17,637,1389,422,1339],[18,480,1440,337,1376],
-    [19,421,1490,252,1416],[20,315,1545,158,1481],[21,264,1600,92,1519],
-    [22,180,1650,45,1589],[23,144,1721,16,1677]
+    [0,577,860,569,872],[.45,642,870,623,886],[.92,751,886,692,898],
+    [1.38,806,898,705,905],[1.78,820,910,699,912],[2.23,771,926,663,921],
+    [2.78,691,944,590,934],[3.32,607,960,522,943],[4,508,976,435,952],
+    [4.59,426,986,350,964],[5.22,332,1004,246,979],[5.79,276,1018,161,999],
+    [6.34,246,1033,101,1023],[6.92,244,1050,81,1054],[7.29,256,1062,108,1078],
+    [8,303,1084,183,1106],[8.67,378,1102,257,1124],[9.41,484,1124,349,1142],
+    [10.06,584,1139,417,1160],[10.69,671,1162,465,1178],[11.32,759,1190,497,1194],
+    [12,814,1214,520,1218],[12.67,843,1248,528,1240],[13.25,839,1278,513,1260],
+    [13.99,814,1309,479,1281],[14.73,770,1344,423,1301],[15.5,705,1379,346,1325],
+    [16.14,628,1413,272,1341],[17,551,1444,209,1359],[17.77,499,1467,166,1379],
+    [18.62,426,1504,118,1404],[19.42,367,1549,81,1432],[20.18,320,1591,57,1468],
+    [20.91,279,1634,37,1508],[21.64,236,1674,22,1554],[22.35,207,1720,14,1604],
+    [23,193,1770,23,1665]
   ];
   const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
   const mix=(a,b,k)=>a+(b-a)*k;
-  function point(year,portrait=false,u=.5){
-    const path=portrait?tall:wide;
-    const t=clamp(year-2004,0,23);
+  // Cubic Hermite splines carry the same tangent across every year boundary.
+  // Precompute a short lookup table once, shared by all the camera positions.
+  const samples=96, end=23*samples;
+  function survey(path){
+    const table=new Float64Array(4*(end+1));
     let i=1;
-    while(path[i][0]<t)i++;
-    const a=path[i-1],b=path[i],v=(t-a[0])/(b[0]-a[0]);
-    const side=j=>mix(a[j],b[j],v);
-    return {x:mix(side(1),side(3),u),y:mix(side(2),side(4),u)};
-  }
-  // One connected reach per edition, from the upper stream to the estuary.
-  // Each survey lists [west bank, east bank] in hundredths of a valley unit.
-  // The first pair is shared with the previous reach. Each pair marks one quarter of a year.
-  const sections=[
-    [-88,11, -83,16, -54,39, -31,71],       // 2004 source, east-opening gorge
-    [-15,90,  -8,99, -25,98, -69,83],       // 2005 right-hand elbow
-    [-95,39,-101,12, -93, 6, -82,26],       // 2006 cut beneath the outer cliff
-    [-59,48, -30,63,  -4,84, -10,99],
-    [-37,93, -76,68, -94,19, -87, 8],       // 2008 left bend at the pavilion
-    [-63,44, -20,85, -29,99, -62,93],
-    [-96,70, -99,27, -84,20, -51,55],
-    [-30,84,  -9,89, -48,85, -75,54],
-    [-61,68, -78,45, -66,72, -70,86],       // 2012 quiet inlet
-    [-88,78, -71,56, -70,10, -44,62],
-    [-69,54, -51,81,   4,91,  -3,98],
-    [-14,94, -51,84, -59,45, -82,36],
-    [-97, 8, -88,35, -52,81, -45,98],
-    [-24,89, -10,99, -41,91, -73,62],
-    [-94,42,-100,66, -91,94, -56,99],       // 2018 broad outer basin
-    [-28,83, -23,65, -34,81, -66,94],
-    [-92,73, -84,17, -90, 9, -74,58],
-    [-51,86,  -1,98,  -6,73, -54,43],
-    [-83,56, -96,20, -73,27, -38,73],
-    [-23,96, -49,99, -39,77, -14,90],
-    [-34,93, -81,73, -96,55, -97,22],       // 2024 long descending spur
-    [-92,47, -85,89, -54,98, -23,91],
-    [-48,96, -83,79, -82,53, -93,69],
-    [-96,96]
-  ];
-  function shore(date){
-    const t=clamp((date-2004)*4,0,92),i=Math.floor(t),s=t-i;
-    const at=(k,j)=>{k=clamp(k,0,92);return .01*sections[k>>2][2*(k%4)+j]};
-    function edge(j){
-      const a=at(i-1,j),b=at(i,j),c=at(i+1,j),d=at(i+2,j);
-      return b+s*.5*(c-a+s*(2*a-5*b+4*c-d+s*(3*(b-c)+d-a)));
+    for(let k=0;k<=end;k++){
+      const t=k/samples;
+      while(path[i][0]<t)i++;
+      const a=path[i-2]||path[i-1],b=path[i-1],c=path[i],d=path[i+1]||c;
+      const span=c[0]-b[0],v=(t-b[0])/span,w=1-v;
+      for(let j=1;j<=4;j++){
+        const m=(c[j]-a[j])*span/(c[0]-a[0]),n=(d[j]-b[j])*span/(d[0]-b[0]);
+        table[4*k+j-1]=mix(b[j],c[j],v*v*(3-2*v))+v*w*(w*m-v*n);
+      }
+      // Small coves and promontories are part of the survey itself. Move
+      // along each transect, preserving the order of the two banks.
+      const shore=phase=>{
+        const a=4.2*t+phase+.8*Math.sin(t*1.16+phase);
+        return .024*Math.sin(a)+.021*Math.sin(2.51*a+.55*Math.sin(t*10))+
+          .008*Math.sin(t*28.7+phase)+.003*Math.cos(t*65.3-phase);
+      };
+      const q=k*4,l=shore(.7),r=shore(4.5);
+      for(const j of [q,q+1]){
+        const span=table[j+2]-table[j];
+        table[j]+=span*l;
+        table[j+2]+=span*r;
+      }
     }
-    // The measured painted widths and direction of turn carry through the
-    // camera tilt. The table supplies the coves too small for the illustration.
-    const p=point(date,false,0),q=point(date,false,1);
-    const back=point(date-.45),ahead=point(date+.45);
-    const span=Math.hypot(p.x-q.x,p.y-q.y);
-    const width=clamp(.90+.00084*span,.9,1.11);
-    const turn=clamp(((p.x+q.x)-(back.x+ahead.x))*.0018,-.122,.122);
-    const crag=(v)=>.018*Math.sin(t*2.94+v)+.009*Math.sin(t*7.6+v*1.3)+.004*Math.cos(t*14-v);
-    const left=edge(0),right=edge(1),x=(left+right)*.5+turn,w=(right-left)*.5*width;
-    return [x-w+crag(1),x+w+crag(4)];
+    return table;
   }
-  // Retain the same cross-section coordinate in the painting and in relief.
-  function channel(date,u){
-    const [left,right]=shore(date);
-    return mix(right,left,u);
+  const surveys=[survey(wide),survey(tall)];
+  function point(year,portrait=false,u=.5){
+    const line=surveys[+portrait],k=clamp((year-2004)*samples,0,end),i=Math.min(end-1,Math.floor(k)),v=k-i;
+    const j=4*i;
+    const x0=mix(line[j],line[j+4],v),y0=mix(line[j+1],line[j+5],v);
+    const x1=mix(line[j+2],line[j+6],v),y1=mix(line[j+3],line[j+7],v);
+    return {x:mix(x0,x1,u),y:mix(y0,y1,u)};
   }
-  // Low islands only where a pair of navigable channels fits. Each island
-  // has a centre date, half-length, lateral position, drift, width and bow.
+  const reachBounds=new Map();
+  function bounds(year,portrait=false){
+    const key=portrait?-year:year;
+    if(reachBounds.has(key))return reachBounds.get(key);
+    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    for(let i=0;i<=samples;i++)for(const u of [0,1]){
+      const p=point(year+i/samples,portrait,u);
+      x0=Math.min(p.x,x0);x1=Math.max(p.x,x1);
+      y0=Math.min(p.y,y0);y1=Math.max(p.y,y1);
+    }
+    const b={x:(x0+x1)/2,y:(y0+y1)/2,w:x1-x0,h:y1-y0};
+    reachBounds.set(key,b);return b;
+  }
+  // The position and shores of a shoal are specified in channel coordinates.
+  // Horizontal and vertical paintings therefore share even the small islands.
   const islands=[
-    [2012.28,.113,-.29,.041,.102,-.054],
-    [2012.75,.151, .19,-.04,.126, .042],
-    [2018.48,.242,-.05,.159,.207, .067],
-    [2025.43,.196, .25,.085,.116,-.095]
-  ].map(([at,len,x,dx,width,bow])=>({at,len,x,dx,width,bow}));
+    {at:2012.27,len:.163,u:.308,width:.103,lean:.048},
+    {at:2012.73,len:.19,u:.68,width:.111,lean:-.072},
+    {at:2018.48,len:.32,u:.615,width:.15,lean:.023},
+    {at:2025.39,len:.245,u:.32,width:.098,lean:-.052}
+  ];
   function islandEdge(a,v){
-    const x=a.x+a.dx*v+a.bow*(1-v*v);
-    const span=a.width*Math.sqrt(Math.max(0,1-v*v))*(1-.28*v+.063*Math.sin(11*v));
+    const x=a.u+a.lean*v+.021*Math.sin(v*3.9);
+    const span=a.width*Math.sqrt(Math.max(0,1-v*v))*(1-.24*v+.054*Math.sin(12*v));
     return [x,span];
   }
-  function passage(date,u,low,high){
-    // Include the foreshortened upstream shadow of the trees in the clearance.
-    const a=islands.find(s=>Math.abs(date-s.at+.027)<s.len+.085);
-    if(a){
-      const [mid,r]=islandEdge(a,(date-a.at+.027)/(a.len+.085));
-      const left=mid-r-.069,right=mid+r+.069;
-      const width=high-right+left-low,d=u*width;
-      if(d<high-right)return {wx:high-d,lo:right,hi:high};
-      return {wx:low+width-d,lo:low,hi:left};
+  function clearOfIslands(year,u){
+    for(const a of islands){
+      const v=(year-a.at)/(a.len+.048);
+      if(Math.abs(v)>1)continue;
+      const [x,r]=islandEdge(a,v);
+      if(Math.abs(x-u)<r+.055)return false;
     }
-    return {wx:mix(high,low,u),lo:low,hi:high};
+    return true;
+  }
+  // Texture coordinates give the distant headwaters as much detail as the
+  // mouth. They only affect texel density, never the shape of a reach.
+  function atlas(portrait){
+    return portrait
+      ?{x:-180,w:1228,sky:677,base:137,range:2.36,name:'tall'}
+      :{x:-48,w:1984,sky:163,base:83,range:2.42,name:'wide'};
   }
   function frame(w,h){
     const portrait=w<=h;
@@ -130,6 +136,71 @@
   }
   function unproject(p,f,c){
     return {x:((p.x-c.x)/c.zoom-f.x)/f.scale,y:((p.y-c.y)/c.zoom-f.y)/f.scale};
+  }
+  // A single perspective camera for the CSS painting, the relief mesh, the
+  // glints and picking. The ground transformation has positive determinant at
+  // every scale. Rotating a tight bend can never fold one bank over the other.
+  function panorama(f,c){
+    return {cx:0,cy:0,sx:c.zoom*f.scale,sy:c.zoom*f.scale,
+      ox:f.x*c.zoom+c.x,oy:f.y*c.zoom+c.y,bend:0,tilt:0,shear:0};
+  }
+  function reach(f,box,year){
+    const b=bounds(year,f.portrait);
+    return {cx:b.x,cy:b.y,sx:box.w*.924/b.w,sy:box.h*.936/b.h,
+      ox:box.left+box.w*.5,oy:box.top+box.h*.458,bend:.15/box.h,tilt:1,shear:0};
+  }
+  function project3(p,v,h=0){
+    const z=(p.y-v.cy)*v.sy,k=1/(1-(z+h*.42)*v.bend);
+    return {x:v.ox+((p.x-v.cx)*v.sx+v.shear*(z+h*4))*k,y:v.oy+(z-h)*k,k};
+  }
+  function unproject3(p,v){
+    const y=p.y-v.oy,k=1+y*v.bend,z=y/k;
+    return {x:v.cx+((p.x-v.ox)/k-v.shear*z)/v.sx,y:v.cy+z/v.sy};
+  }
+  function entire(f,box){
+    const spans=Array.from({length:23},(_,i)=>bounds(2004+i,f.portrait));
+    const x0=Math.min(...spans.map(b=>b.x-.5*b.w)),x1=Math.max(...spans.map(b=>b.x+.5*b.w));
+    const y0=Math.min(...spans.map(b=>b.y-.5*b.h)),y1=Math.max(...spans.map(b=>b.y+.5*b.h));
+    const s=Math.min(.925*box.w/(x1-x0),.86*box.h/(y1-y0));
+    return {cx:.5*(x0+x1),cy:.5*(y0+y1),sx:s,sy:s,
+      ox:box.left+.5*box.w,oy:box.top+.5*box.h,bend:0,tilt:0,shear:0};
+  }
+  // Both endpoints are real camera poses. Changing from a flat pose to the
+  // perspective centre is exact at zero pitch. An interrupted glide keeps its
+  // current perspective centre. The pivot follows a continuous screen path.
+  function flight(a,b,t,pivot){
+    if(t<=0)return a;
+    if(t>=1)return b;
+    const d=!a.bend?1:!b.bend?0:t;
+    // Allow the vertical scale to open after the horizon has left the
+    // frame. The distant moon stays round while the lens changes pitch.
+    const stretch=t+(a.tilt-b.tilt)*t*(1-t);
+    const sx=a.sx*(b.sx/a.sx)**t;
+    const sy=sx*a.sy/a.sx*(b.sy*a.sx/(b.sx*a.sy))**stretch;
+    const v={cx:mix(a.cx,b.cx,d),cy:mix(a.cy,b.cy,d),sx,sy,
+      ox:0,oy:0,bend:mix(a.bend,b.bend,t),tilt:mix(a.tilt,b.tilt,t),shear:mix(a.shear,b.shear,t)};
+    const start=project3(pivot,a),finish=project3(pivot,b),pos=project3(pivot,v);
+    v.ox=mix(start.x,finish.x,t)-pos.x;
+    v.oy=mix(start.y,finish.y,t)-pos.y;
+    return v;
+  }
+  // Stay on the surveyed arc between two editions. For a long trip the lens
+  // opens to show intervening bends while the stream stays inside the reader.
+  function along(f,a,b,from,to,t){
+    if(t<=0)return a;
+    if(t>=1)return b;
+    const span=Math.abs(to-from),lift=4*t*(1-t);
+    const pull=lift*Math.min(1,span*.21);
+    const p=point(mix(from,to,t)+.5,f.portrait);
+    const follow=(1-(1-lift)**2)*(1-pull*.25);
+    const z=a.sx*(b.sx/a.sx)**t,sx=z*(f.scale*.95/z)**pull;
+    const ratio=a.sy/a.sx*(b.sy*a.sx/(b.sx*a.sy))**t;
+    return {
+      cx:mix(mix(a.cx,b.cx,t),p.x,follow),cy:mix(mix(a.cy,b.cy,t),p.y,follow),
+      sx,sy:sx*ratio**((1-pull)**1.58),
+      ox:mix(a.ox,b.ox,t),oy:mix(a.oy,b.oy,t),shear:mix(a.shear,b.shear,t),
+      bend:mix(a.bend,b.bend,t)*(1-pull),tilt:mix(a.tilt,b.tilt,t)*(1-pull*.86)
+    };
   }
   const stops=[1,1.25,1.6,2.1,2.7];
   function step(z,sign){
@@ -180,57 +251,21 @@
   function seed(value){
     return ()=>{value=(Math.imul(value,1664525)+1013904223)>>>0;return value/4294967296};
   }
-  // Seeded best-candidate placement. Keep a gap between neighbours, without
-  // regular rows or rings. Resizing, panning and ripples never change identities.
-  function distribute(items,project,rand,guide){
-    const placed=[];
-    for(const item of items){
-      let best,score=-1;
-      for(let k=0;k<32;k++){
-        let t=rand(),u=.05+.9*rand();
-        if(guide===item.id){t=.5;u=.47}
-        const p=project(t,u);
-        let d=Infinity;
-        for(const other of placed){
-          const dist=(other.x-p.x)**2+(other.y-p.y)**2;
-          if(dist<d)d=dist;
-          if(d<=score)break;
-        }
-        if(d>score){best={...p,t,u};score=d}
-        if(guide===item.id||!placed.length)break;
-      }
-      placed.push({...item,...best});
-    }
-    return placed;
-  }
-  function map(entries,portrait){
-    const groups=new Map();
-    for(const row of entries){
-      if(!groups.has(row.year))groups.set(row.year,[]);
-      const joined=members(row);
-      joined.forEach((label,member)=>groups.get(row.year).push({id:row.id,year:row.year,label,member}));
-    }
+  function map(entries,portrait=false,locations=root.RIVER_LOCATIONS){
     const all=[];
-    for(const [year,items] of groups){
-      const guide=special[year-2004],rand=seed(year*13);
-      items.sort((a,b)=>(b.id===guide)-(a.id===guide));
-      // Use the miniature's distances to avoid a second shuffle on arrival.
-      // Keep identities and coordinates stable on rotation and on the way back.
-      const group=distribute(items,(t,u)=>{
-        const [lo,hi]=shore(year+t);
-        return {x:passage(year+t,u,lo,hi).wx,y:t*1.42};
-      },rand,guide);
-      for(const p of group){
-        Object.assign(p,point(year+p.t,portrait,p.u));
-        const q=point(year+p.t+.01,portrait,p.u);
-        p.angle=Math.atan2(q.y-p.y,q.x-p.x);
-        p.phase=rand()*Math.PI*2;
-        p.spark=rand();
-      }
-      all.push(...group);
+    for(const row of entries){
+      const {year,id}=row;
+      members(row).forEach((label,member)=>{
+        // The location file is indexed in article and byline order.
+        const k=2*all.length,t=locations[k]/10000,u=locations[k+1]/10000;
+        const v=point(year+t,portrait,u),next=point(year+t+.004,portrait,u);
+        const random=seed(14933*(id+1)+137*member);
+        all.push({id,year,label,member,t,u,x:v.x,y:v.y,phase:random()*Math.PI*2,spark:random(),
+          angle:Math.atan2(next.y-v.y,next.x-v.x)});
+      });
     }
     return all;
   }
-  const api={clamp,point,shore,channel,islands,islandEdge,passage,frame,project,unproject,step,constrain,stops,special,members,map,seed,distribute};
+  const api={panorama,entire,along,reach,project3,unproject3,flight,clamp,point,atlas,bounds,islands,islandEdge,clearOfIslands,frame,project,unproject,step,constrain,stops,special,members,map,seed};
   if(typeof module!=='undefined')module.exports=api;else root.RIVER_GEOMETRY=api;
 })(globalThis);

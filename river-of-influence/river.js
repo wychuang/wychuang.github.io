@@ -1,44 +1,80 @@
 (() => {
 'use strict';
-const G=RIVER_GEOMETRY, $=id=>document.getElementById(id);
+const G=RIVER_GEOMETRY,$=id=>document.getElementById(id);
 const scene=$('scene'),canvas=$('river'),water=$('water'),labels=$('river-labels');
-const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let frame,mode='home',year=null,motion=null;
-let camera={x:0,y:0,zoom:1},target={...camera};
-const ctx=canvas.getContext('2d'),cache=new Map();
-const current=$('current'),space=$('stream-space');
-let paused=false,elapsed=0,highlighted=null,hovered=null,active=null,box;
-let pool=[],visible=[],annual=[],previousLights=[],transition,focus,guide;
-let prevFrame=0;
+const reader=$('reader'),title=$('intro'),current=$('current'),space=$('stream-space'),locator=$('locator');
+const needle=locator.querySelector('circle');
+const ctx=canvas.getContext('2d'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const {min,max,abs,sin,cos,exp,sqrt,PI}=Math;
+const mix=(a,b,t)=>a+(b-a)*t;
+const smooth=t=>t*t*(3-2*t);
+const ramp=(a,b,t)=>smooth(G.clamp((t-a)/(b-a),0,1));
+const overview=()=>({zoom:1,x:0,y:0});
+let frame,box,mode='home',year=null,focus=2008;
+let camera=overview(),target=overview(),motion,pose,transition;
+let amount=0,cursorYear=focus,elapsed=0,last=0,raf=0,paused=false;
+let active=null,hovered=null,highlighted=null,returnMark=null,echoes=[];
+let large=false,sheetAmount=0;
+let comparing=false,mapAmount=0,mapLabels=[],links=[],mapRise=0,displayedRise=-1;
+let pool=[],visible=[],nearby=[],channels,markers=[],controls,headline;
+const pointer={x:0,y:0,sx:0,sy:0,strength:0,target:0};
 const repeats=new Map();
 for(const r of RIVER_DATA.entries)repeats.set(r.key,1+(repeats.get(r.key)||0));
-const course=y=>pool.filter(p=>p.year===y).sort((a,b)=>a.t-b.t);
-const intro={amount:0,cross:0,lift:0,away:0};
-const ramp=(a,b,t)=>{const v=G.clamp((t-a)/(b-a),0,1);return v*v*(3-2*v)};
-const mix=(x,y,t)=>x+t*(y-x);
-const idle=()=>reduced.matches||paused||document.hidden;
-const size=()=>G.frame(water.clientWidth,water.clientHeight);
-const at=y=>G.project(G.point(y+.5,frame.portrait,.47),frame,camera);
-const focusYear=()=>year>=2004&&!current.hidden;
+const course=y=>channels.get(y)||[];
+const focusYear=()=>year>=2004;
+const idle=()=>reduced.matches||paused||document.hidden||mode==='themes';
+const direct=()=>idle()||document.body.classList.contains('keyboard')||!ctx;
 const announce=(type,p)=>window.dispatchEvent(new CustomEvent('river-'+type,{detail:p}));
-let markers=[],controls,headline;
-function layout(){
-  controls=document.querySelector('.tools').getBoundingClientRect();
-  headline=$('intro').getBoundingClientRect();
-  markers=[...labels.children].map(pin=>({
-    pin,year:+pin.dataset.at,width:pin.offsetWidth,height:pin.offsetHeight,
-    radius:pin.querySelector('.portrait').offsetWidth/2
-  }));
+const size=()=>G.frame(water.clientWidth,water.clientHeight);
+const locate=(y,person)=>course(y).find(p=>p.id===(person?.id??G.special[y-2004])&&p.member===(person?.member||0));
+const at=y=>G.project(locate(y).map,frame,camera);
+function measure(){
+  if(mode==='home'){
+    controls=document.querySelector('.tools').getBoundingClientRect();
+    headline=title.getBoundingClientRect();
+    markers=[...labels.children].map(pin=>({
+      pin,year:+pin.dataset.at,width:pin.offsetWidth,height:pin.offsetHeight,
+      radius:pin.querySelector('.portrait').offsetWidth/2
+    }));
+  }else markers=[];
   if(focusYear()){
-    const {left,top,width:w,height:h}=space.getBoundingClientRect();
-    const rebuild=!box||box.w!==w||box.h!==h||box.portrait!==frame.portrait||annual[0]?.year!==year;
-    box={left,top,w,h,portrait:frame.portrait};
-    if(rebuild){
-      annual=Valley.prepare(course(year),year,box,frame.portrait);
-    }
+    const {left,top,width,height}=space.getBoundingClientRect();
+    box={left,top,w:max(1,width),h:max(1,height)};
+    mapRise=frame.portrait?max(0,reader.clientHeight-reader.firstElementChild.offsetHeight-24):0;
   }
-  update();
 }
+function regionPath(start,end,vertical){
+  const steps=Math.ceil((end-start)*12),points=[];
+  for(const side of [0,1])for(let j=0;j<=steps;j++){
+    const p=G.point(mix(start,end,side?1-j/steps:j/steps),vertical,side);
+    points.push(p.x.toFixed(1)+','+p.y.toFixed(1));
+  }
+  return 'M'+points.join('L')+'Z';
+}
+function markPosition(p){
+  needle.setAttribute('cx',p.x.toFixed(2));needle.setAttribute('cy',p.y.toFixed(2));
+}
+function updateLocator(){
+  if(!focusYear())return;
+  const vertical=frame.portrait;
+  const path=locator.querySelector('.whole');
+  if(locator.dataset.orientation!==String(vertical)){
+    path.setAttribute('d',regionPath(2004,2027,vertical));
+    locator.querySelector('svg').setAttribute('viewBox',vertical?'0 840 865 960':'195 248 1595 630');
+    locator.dataset.orientation=String(vertical);
+  }
+  locator.querySelector('.reach').setAttribute('d',regionPath(year,year+1,vertical));
+  markPosition(locate(year,active)?.map||G.point(year+.5,vertical));
+  needle.setAttribute('r',vertical?54:49);
+  locator.querySelector('span').textContent=comparing?'回到近景':'对照全景';
+  locator.setAttribute('aria-pressed',String(comparing));
+  locator.title=comparing?'靠近 '+year+' 年':'把 '+year+' 年的光放回整条河';
+  locator.setAttribute('aria-label',locator.title);
+  $('fold').setAttribute('aria-expanded',String(!large&&!comparing));
+  $('fold').querySelector('span').textContent=large||comparing?'继续阅读':'展开河面';
+}
+locator.onclick=()=>compareMap(!comparing);
+$('fold').onclick=()=>compareMap(false,!large&&!comparing);
 function placeMarkers(){
   if(!markers.length)return;
   const {w,h,portrait}=frame,short=h<530;
@@ -53,138 +89,196 @@ function placeMarkers(){
       intersects(b,controls)||(!detail&&intersects(b,headline))||placed.some(v=>intersects(b,v));
     pin.classList.toggle('away',hide);
     if(hide)continue;
+    const image=pin.querySelector('img[data-src]');
+    if(image){image.src=image.dataset.src;image.removeAttribute('data-src')}
     placed.push(b);
     pin.classList.toggle('flipped',flip);
     pin.style.transform='translate3d('+p.x+'px,'+p.y+'px,0)';
   }
 }
+function layout(){measure();updateLocator();update()}
 function update(){
   const {zoom}=camera;
   document.body.classList.toggle('can-drag',zoom>1.01);
   $('zoom-in').disabled=target.zoom>2.68;
   $('zoom-out').disabled=target.zoom<1.02;
   $('reset').disabled=target.zoom<=1.01;
-  const details=mode==='home'&&camera.zoom>1.10;
-  $('intro').inert=details;
+  const details=mode==='home'&&zoom>1.1;
+  title.inert=details||mode!=='home';
   document.body.classList.toggle('exploring',details);
-  $('preview').hidden=true;
+  if(echoes.length)highlighted=null;
+  $('preview').hidden=true;echoes=[];
   placeMarkers();
-  visible=focusYear()?annual:pool.map(p=>({...p,...G.project(p,frame,camera)}));
+  visible=focusYear()?course(year):pool;
+  nearby=focusYear()?[...course(year-1),...course(year+1)]:[];
   draw();
 }
 function move(to,duration=.36){
   target=G.constrain(to,frame);
   motion?.kill();
   clearHover();
-  if(idle()||document.body.classList.contains('keyboard')||!duration||
+  if(direct()||!duration||
     (target.x===camera.x&&target.y===camera.y&&target.zoom===camera.zoom)){
     Object.assign(camera,target);
     update();return;
   }
   motion=gsap.to(camera,{...target,duration,ease:'power3.out',overwrite:true,onUpdate:update});
 }
-function overview(){return{x:0,y:0,zoom:1}}
 function zoom(dir,point,factor){
-  if(focusYear()||intro.amount>0)return;
+  if(focusYear()||amount>0)return;
   const p=point||G.project(G.point(2015.5,frame.portrait),frame,target),z=factor?G.clamp(target.zoom*factor,1,2.7):G.step(target.zoom,dir);
   const ratio=z/target.zoom;
   move({zoom:z,x:p.x-(p.x-target.x)*ratio,y:p.y-(p.y-target.y)*ratio},factor ? .2 : .34);
 }
-function resize(){
-  const prev=frame;
-  frame=size();
-  if(!frame.w||!frame.h)return;
-  // A return flight uses the last visible reach. When rotating the screen
-  // its old bounds are no longer in the viewport.
-  if(prev&&!focusYear()&&(prev.w!==frame.w||prev.h!==frame.h)){
-    transition=null;intro.amount=0;intro.cross=0;intro.lift=0;box=null;
+function resize(force=false){
+  const f=size(),prev=frame;
+  if(!f.w||!f.h)return;
+  if(prev&&prev.w===f.w&&prev.h===f.h&&force!==true)return;
+  frame=f;
+  if(!prev||prev.portrait!==f.portrait){
+    pool=G.map(RIVER_DATA.entries,f.portrait);
+    channels=new Map();
+    for(const p of pool){
+      p.map={x:p.x,y:p.y};
+      p.date=p.year+p.t;
+      p.beat=p.date-2004+p.u*.69+.15*sin(p.phase);
+      if(!channels.has(p.year))channels.set(p.year,[]);
+      channels.get(p.year).push(p);
+    }
+    for(const lights of channels.values())lights.sort((a,b)=>a.t-b.t);
+    if(focusYear())Valley.load(f,true);
   }
-  const {w,h,ww,hh,portrait}=frame;
-  Brush.prepare(frame);
-  if(!cache.has(portrait))cache.set(portrait,G.map(RIVER_DATA.entries,portrait));
-  pool=cache.get(portrait);
-  const ratio=Math.min(window.devicePixelRatio||1,2,Math.sqrt(4200000/(w*h)));
-  canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
-  ctx?.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
-  scene.style.width=ww+'px';scene.style.height=hh+'px';
-  scene.classList.toggle('panorama',ww<w-1);
+  const ratio=min(devicePixelRatio||1,Valley.lite?1.18:1.65,sqrt((Valley.lite?1130000:2360000)/(f.w*f.h)));
+  const width=Math.round(f.w*ratio),height=Math.round(f.h*ratio);
+  if(canvas.width!==width||canvas.height!==height){
+    canvas.width=width;canvas.height=height;
+    ctx?.setTransform(width/f.w,0,0,height/f.h,0,0);
+  }
+  scene.style.width=f.width+'px';scene.style.height=f.height+'px';
+  scene.classList.toggle('panorama',f.ww<f.w-1);
   if(prev){
     motion?.kill();
-    const next=prev.portrait===portrait?{zoom:target.zoom,x:target.x*w/prev.w,y:target.y*h/prev.h}:overview();
-    target=G.constrain(next,frame);Object.assign(camera,target);
+    const next=prev.portrait===f.portrait?{zoom:target.zoom,x:target.x*f.w/prev.w,y:target.y*f.h/prev.h}:overview();
+    target=G.constrain(next,f);Object.assign(camera,target);
+    transition=null;amount=focusYear()?1:0;cursorYear=focus;mapAmount=comparing?1:0;
+    if(!f.portrait)large=false;
+    sheetAmount=large||comparing?1:0;
+    if(!amount){box=null;active=null}
   }
-  clearHover();
-  layout();
+  invalidateStars();
+  if(prev){clearHover();layout()}
 }
-// Advance by painted frames. A slow shader compile or a busy main thread
-// cannot skip across the middle of a flight and leave the river behind.
-function fly(to,duration){
-  const start=intro.amount,travel=intro.cross,altitude=intro.lift;
-  const lift=Math.min(1.36,.44*Math.sqrt(Math.max(0,Math.abs(travel)-1)));
-  let progress=0;
-  transition={progress(dt){
-    progress=Math.min(1,progress+dt/duration);
-    const a=ramp(0,1,progress);
-    intro.amount=mix(start,to,a);
-    intro.cross=travel*(1-a);
-    intro.away=Math.abs(travel)*a;
-    intro.lift=altitude*(1-a)+lift*4*a*(1-a);
-    if(progress===1){
-      intro.amount=to;intro.cross=0;intro.lift=0;transition=null;
-      previousLights=[];
-      if(!to)active=null;
-    }
-  }};
-  prevFrame=0;
+function mapBox(){return {...box,h:box.h+mapRise}}
+function closeup(rest=false){
+  if(comparing)return G.entire(frame,mapBox());
+  const v=G.reach(frame,large?mapBox():box,focus);
+  if(!rest&&!idle()&&!transition&&pointer.strength>.012){
+    const dx=G.clamp((pointer.sx-box.left)/box.w-.5,-.65,.65)*pointer.strength;
+    const dy=G.clamp((pointer.sy-box.top)/box.h-.5,-.65,.65)*pointer.strength;
+    v.shear=dx*.065;
+    v.ox+=dx*box.w*.024;v.oy+=dy*box.h*.022;
+    v.bend*=1+.24*dy;v.tilt+=dy*.21;
+  }
+  return v;
 }
-function view(m,y,restore,id,member=0){
-  const previous=year,was=focusYear(),anchor=active;
+// An inset in the reader lets the user compare the actual full survey with
+// the close view without losing their article, list or scroll position.
+function compareMap(on,enlarge=false){
+  if(!focusYear()||comparing===on&&large===enlarge)return;
+  const rise=sheetAmount,end=on||enlarge?1:0;
+  clearHover();comparing=on;large=enlarge;
+  if(!on)Valley.load(frame,true);
+  const start=pose,finish=closeup(true),before=mapAmount;
+  const pivot=locate(focus,active)?.map||G.point(focus+.5,frame.portrait);
+  amount=1;cursorYear=focus;transition=null;
+  if(direct()){mapAmount=on?1:0;sheetAmount=end}
+  else {
+    const begin=performance.now(),duration=on||before?920:470;
+    transition={frame(now){
+      const t=smooth(G.clamp((now-begin)/duration,0,1));
+      mapAmount=mix(before,on?1:0,t);sheetAmount=mix(rise,end,t);
+      if(t===1)transition=null;
+      return G.flight(start,finish,t,pivot);
+    }};
+  }
+  updateLocator();update();announce('hover',null);startLoop();
+}
+function view(m,y,restore,id,member=0,group=[],map=false){
+  const prev=year,was=focusYear(),origin=pose,oldActive=active,oldDate=cursorYear;
+  // A theme already names a group of points. Start at that group's
+  // whole-river view rather than flashing the unlabelled home painting.
+  const fromSpread=mode==='themes'&&m==='route'&&!map;
+  const before=fromSpread?1:amount,priorMap=fromSpread?1:mapAmount,priorSheet=fromSpread?1:sheetAmount;
   mode=m;year=y;motion?.kill();clearHover();highlighted=null;
-  if(m!=='home'&&!was)Object.assign(target,camera);
-  const animate=!idle()&&!document.body.classList.contains('keyboard')&&!!ctx;
-  const returning=was&&animate&&m==='home'&&intro.amount>0;
-  current.hidden=!(year>=2004)&&!returning;
-  current.inert=returning;
-  document.body.classList.toggle('expanded',focusYear());
-  if(focusYear()){
+  comparing=!!(map&&focusYear());links=group;large=false;mapAmount=sheetAmount=0;returnMark=null;
+  transition=null;
+  if(!was&&m!=='home')Object.assign(target,camera);
+  const entering=focusYear(),returning=!entering&&m==='home'&&before>0&&!direct();
+  current.hidden=!entering&&!returning;
+  document.body.classList.toggle('expanded',entering);
+  if(entering){
+    focus=y;
     active=id==null?null:{id,member,since:elapsed};
-    if(!was||year!==previous){
-      const along=animate&&was&&intro.amount>.55;
-      const dist=along?(previous-year)+intro.cross:0;
-      guide=along?null:active;
-      transition=null;
-      previousLights=along?annual:[];
-      intro.away=0;
-      if(!animate){intro.amount=1;intro.lift=0}
-      if(animate&&!was&&intro.amount&&year!==focus)intro.amount=0;
-      if(was&&intro.amount<=.55&&animate&&previous!==year)intro.amount=Math.min(intro.amount,.14);
-      focus=year;
-      intro.cross=dist;
-      if(animate){
-        if(active&&!was)active.since+=.88;
-        fly(1,along?Math.min(2060,500+230*Math.sqrt(Math.abs(dist))+22*Math.abs(dist)):Math.max(340,1640*(1-intro.amount)));
-      }
-    }
     $('year-back').disabled=year===2004;
     $('year-forward').disabled=year===2026;
     $('year-list').querySelector('time').textContent=year;
     $('year-list').querySelector('span').textContent=course(year).length+' 个光点';
+    if(!comparing)Valley.load(frame,true);
   }else{
-    transition=null;
-    guide=anchor;
-    if(returning){
-      fly(0,Math.max(200,1210*intro.amount));
-    }else{
-      intro.amount=0;intro.cross=0;intro.lift=0;active=null;previousLights=[];
-    }
     target=G.constrain(restore||overview(),frame);Object.assign(camera,target);
+    if(!returning)active=null;
   }
-  layout();
-  if(focusYear())announce('hover',null);
+  measure();updateLocator();
+  const timeTravel=entering&&before>0&&abs(oldDate-y)>.001&&origin?.tilt>.025;
+  if(!direct()&&(entering&&(!was||timeTravel||prev!==y||before<1||priorMap>0||priorSheet>0)||returning)){
+    const destination=entering?closeup(true):G.panorama(frame,camera);
+    const start=fromSpread?G.entire(frame,mapBox()):origin||G.panorama(frame,camera);
+    const source=timeTravel&&abs(oldDate-prev)<.001?locate(prev,oldActive):null;
+    const startDate=start.date??source?.date??oldDate+.5,fromBank=start.bank??source?.u??.5;
+    const endLight=locate(focus,entering?active:oldActive);
+    const p=endLight?.map||G.point(focus+.5,frame.portrait);
+    const screen=G.project3(p,start);
+    const anchor=returning&&(abs(oldDate-focus)>.01||screen.k<0||screen.x<0||screen.x>frame.w||screen.y<0||screen.y>frame.h)
+      ?{x:start.cx,y:start.cy}:p;
+    const distance=abs(oldDate-focus);
+    const duration=timeTravel?min(1980,450+215*sqrt(distance)+25*distance):
+      fromSpread?1330:comparing?740:entering?max(290,1450*(1-before),1060*priorMap,470*priorSheet):max(180,1090*before);
+    let began;
+    transition={frame(now){
+      if(began==null)began=now;
+      const u=now===Infinity?1:G.clamp((now-began)/duration,0,1),t=fromSpread?ramp(.12,1,u):smooth(u);
+      amount=mix(before,entering?1:0,t);
+      mapAmount=mix(priorMap,comparing?1:0,t);sheetAmount=mix(priorSheet,comparing?1:0,t);
+      cursorYear=timeTravel?mix(oldDate,focus,t):returning?oldDate:focus;
+      if(active&&entering&&u<.73)active.since=elapsed;
+      const v=timeTravel?G.along(frame,start,destination,oldDate,focus,t):
+        entering?G.flight(start,destination,t,anchor):G.flight(destination,start,1-t,anchor);
+      if(timeTravel){
+        // The miniature survey follows the same crossing as the wave of
+        // real entries. Re-targeting starts at its current water coordinate.
+        const date=mix(startDate,endLight?.date??focus+.5,t),bank=mix(fromBank,endLight?.u??.5,t);
+        markPosition(G.point(date,frame.portrait,bank));
+        if(u>0&&u<1){
+          v.date=date;v.bank=bank;v.wave=ramp(0,.29,u)*(1-ramp(.68,1,u));
+        }
+      }
+      if(u===1){
+        transition=null;
+        if(returning){active=null;returnMark={year:focus,since:elapsed}}
+      }
+      return v;
+    }};
+  }else{
+    amount=entering?1:0;sheetAmount=mapAmount=comparing?1:0;cursorYear=focus;
+    if(was&&!entering&&m==='home'&&!idle())returnMark={year:focus,since:elapsed};
+  }
+  update();
+  if(entering)announce('hover',null);
+  startLoop();
 }
-function highlight(y){
-  highlighted=y;
-  if(idle())draw();
+function highlight(y,others=[]){
+  highlighted=y;echoes=others;
+  if(idle()&&mode!=='themes')draw();
 }
 function sprite(stops){
   if(!ctx)return;
@@ -200,13 +294,13 @@ function dab(img,x,y,w,h,a){
   ctx.globalAlpha=Math.min(1,a);
   ctx.drawImage(img,x-w,y-h,w*2,h*2);
 }
-function ring(p){
+function ring(p,alpha=1){
   const {x,y}=p;
-  dab(halo,x,y,38,38,1);
+  dab(halo,x,y,38,38,alpha);
   ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);
   ctx.strokeStyle='#071939';ctx.lineWidth=3;ctx.stroke();
   ctx.strokeStyle='#ffe0a0';ctx.lineWidth=1.5;ctx.stroke();
-  dab(mote,x,y,8,8,1);
+  dab(mote,x,y,8,8,alpha);
 }
 // A reflection is attached to one named entry. On selection its rings
 // count appearances with the same identity, one at a time.
@@ -239,159 +333,336 @@ function lantern(p,selected,mobile,alpha){
   ctx.restore();
 }
 function riverLight(p,mobile,alpha){
-  const {x,y,z,spark,phase,k}=p;
-  const wave=(.5+.5*Math.cos(6.7*z-elapsed*1.57+1.4*p.u))**6;
-  const flicker=.5+.5*Math.cos(phase+2.2*elapsed);
-  const power=.56+.21*spark+.18*flicker+.56*wave;
-  const s=(mobile?2.1:3.25)*(.8+.32*spark+.34*wave)*k;
-  const intensity=alpha*Math.min(.98,power)*(.77+.23*wave);
-  dab(halo,x,y,s*5.2,s*4.5,intensity*.7);
-  dab(glint,x,y,s*5,s*4,intensity);
-  // Stagger and break the vertical reflection with the same current.
-  for(let j=0;j<3;j++){
+  const {x,y,spark,phase,k}=p,z=p.date-2004;
+  const wave=(.5+.5*cos(5.14*z-elapsed*1.58+1.8*p.u+.57*sin(phase)))**6;
+  const flicker=.5+.5*cos(phase+1.9*elapsed);
+  const brush=pointer.strength*max(0,1-((x-pointer.x)**2+(y-pointer.y)**2)/9400);
+  const power=.52+.29*spark+.17*flicker+.39*wave+.34*brush;
+  const s=(mobile?2.12:3.21)*(.64+.58*spark+.31*wave+.23*brush)*k;
+  const intensity=alpha*min(1,power)*(.79+.21*wave);
+  dab(halo,x,y,s*4.7,s*4.3,intensity*(.55+.24*wave));
+  dab(glint,x,y,s*4.6,s*3.8,intensity);
+  const length=mobile||Valley.lite?2:3;
+  for(let j=0;j<length;j++){
     const t=elapsed*3+phase+j*1.5;
-    dab(glint,x+Math.cos(t)*s*.43,y+s*(1.05+j*.84),s*(3+.91*Math.cos(t)),s*.64,intensity*(.64-j*.19));
+    dab(glint,x+cos(t)*s*.45,y+s*(1.01+j*.76),s*(2.7+.91*cos(t)),s*.61,intensity*(.68-j*.19));
   }
-  if(!mobile){
-    dab(glint,x,y,s*1.18,s*(5+wave*4),intensity*.76);
-    dab(glint,x,y,s*7,s*.86,intensity*.58);
+  if(!mobile&&wave+spark+brush>.62){
+    dab(glint,x,y,s*1.17,s*(4.1+wave*5),intensity*(.45+.31*wave));
+    dab(glint,x,y,s*(6.7+wave*2),s*.92,intensity*.56);
   }
 }
-function drawValley(t,cam){
-  const cross=Math.abs(intro.cross);
-  const small=box.h<245||box.w<490;
-  const a=ramp(.03,.75,t)*(1-ramp(.08,.87,cross));
-  Valley.draw(ctx,box,frame,annual,t,pointer,elapsed,cam,intro.cross,previousLights,intro.lift);
-  if(cross>0&&intro.away<1)for(const p of previousLights)riverLight(p,small,1-ramp(.08,.94,intro.away));
-  let selected;
-  for(const p of annual){
-    if(p.id===active?.id&&p.member===active.member)selected=p;
-    if(a>0)riverLight(p,small,a);
+// Cache the quiet lights at the resting camera. Only glints in the moving
+// wave, timeline selection and pointer trail need individual drawing calls.
+let stars=null,starView=null;
+function invalidateStars(){starView=null}
+function depth(p){return (p.date-2004)/23}
+function drawStars(v){
+  const {w,h}=frame;
+  const key=[v.ox,v.oy,v.cx,v.cy,v.sx,v.sy].join('/');
+  if(starView===key)return;
+  stars??=document.createElement('canvas');
+  if(stars.width!==canvas.width||stars.height!==canvas.height){
+    stars.width=canvas.width;stars.height=canvas.height;
   }
-  if(selected&&cross<.8){
-    const l=ramp(0,.11,t)*(1-ramp(.04,.8,cross));
-    const trail=l*(1-ramp(.41,.81,t));
-    if(trail>0){
-      dab(halo,selected.x,selected.y,66,57,trail);
-      dab(glint,selected.x,selected.y,48,44,trail);
-      dab(glint,selected.x,selected.y,78,7,trail*.92);
-      dab(glint,selected.x,selected.y,9,52,trail*.86);
+  const g=stars.getContext('2d');
+  g.setTransform(stars.width/w,0,0,stars.height/h,0,0);
+  g.clearRect(0,0,w,h);
+  for(const p of pool){
+    const q=G.project3(p.map,v);
+    p.x=q.x;p.y=q.y;p.k=q.k;
+    const s=(.74+depth(p)*.8)*G.clamp(sqrt(v.sx),.72,1.4)*(.63+.76*p.spark);
+    p.size=s;
+    if(p.x<-10||p.y<-10||p.x>w+10||p.y>h+10)continue;
+    g.globalAlpha=.28+.47*p.spark;
+    g.drawImage(glint,p.x-5*s,p.y-3.9*s,10*s,7.8*s);
+  }
+  starView=key;
+}
+// A taper grows from hairline to broad tip and dissolves. Both scales
+// overlap during flight; their phases never reset at an edition boundary.
+function drawCurrents(v,t){
+  const blend=ramp(.16,.79,t);
+  ctx.save();
+  if(blend<.999)wash(v,1-blend,false);
+  if(blend>.001)wash(v,blend,true);
+  ctx.restore();
+}
+function wash(v,opacity,close){
+  const count=close?Valley.lite?14:22:12;
+  const from=close?cursorYear-1.58:2004,to=close?cursorYear+2.58:2027;
+  const interval=close?1.46:6.8,steps=close?12:24;
+  const edgeX=frame.w+60,edgeY=frame.h+60;
+  for(let i=0;i<count;i++){
+    const lane=.082+.83*(i+.24*sin(4*i))/(count-1);
+    const phase=(elapsed*(close?.145+.037*cos(7*i):.154+.026*cos(7*i))+i*.623)%1;
+    const length=interval*(.18+.32*(.5+.5*sin(1.58*i)));
+    const start=2004+phase*interval;
+    const lineWidth=(.54+1.39*(.5+.5*sin(i*2.17+elapsed*.82)))*(close?frame.w<760?.85:1.62:1.09);
+    const golden=i%4!==1&&i%5!==2;
+    const ink=golden?'#ffd988':'#8ef0ea';
+    ctx.globalAlpha=opacity*(.13+.13*(.5+.5*cos(i*3.45)))*(close?1.03:.82);
+    ctx.fillStyle=ink;
+    ctx.beginPath();
+    let drew=false;
+    for(let j=start+Math.floor((from-start)/interval)*interval;j<to;j+=interval){
+      if(j+length<from)continue;
+      let x0,y0,w0;
+      for(let k=0;k<=steps;k++){
+        const a=k/steps,d=j+length*a;
+        if(d<2004||d>2027)continue;
+        const u=lane+.032*sin(i+d*2.2+.42*elapsed)+.013*sin(d*6.4-i*3.1);
+        if(!G.clearOfIslands(d,u)){x0=undefined;continue}
+        const p=G.project3(G.point(d,frame.portrait,u),v);
+        const x=p.x,y=p.y;
+        if(p.k<0||x<-60||x>edgeX||y<-60||y>edgeY){x0=undefined;continue}
+        const w=lineWidth*(a*(1-a)*4)*(.56+.43*a+.17*sin(14*a+i));
+        if(x0!==undefined){
+          const dx=x-x0,dy=y-y0,len=sqrt(dx*dx+dy*dy)||1;
+          const rx=-dy/len,ry=dx/len;
+          ctx.moveTo(x0-w0*rx,y0-w0*ry);ctx.lineTo(x0+w0*rx,y0+w0*ry);
+          ctx.lineTo(x+w*rx,y+w*ry);ctx.lineTo(x-w*rx,y-w*ry);
+          ctx.closePath();drew=true;
+        }
+        x0=x;y0=y;w0=w;
+      }
     }
-    lantern(selected,true,small,l*ramp(.28,.76,t));
+    if(drew)ctx.fill();
   }
-  if(hovered&&hovered!==selected&&t===1&&focusYear())ring(hovered);
 }
-const reader=$('reader'),title=$('intro');
-function draw(){
-  if(!frame)return;
-  const {w,h}=frame,t=intro.amount;
-  const cam=(t>0||focusYear())&&t<1&&box&&ctx?Valley.approach(box,frame,camera,t,annual,guide):camera;
-  const {cx=0,cy=0,roll=0}=cam;
-  if(t<.6){
-    const dx=cam.x+cam.zoom*frame.x-cx,dy=cam.y+cam.zoom*frame.y-cy;
-    scene.style.transform='translate3d('+cx+'px,'+cy+'px,0) rotate('+roll+'rad) translate('+dx+'px,'+dy+'px) scale('+cam.zoom+')';
+// Let the highlights taper with the current. A calendar boundary should
+// never look like a dam, even at the wide, downstream end of the river.
+function lightReach(y,v,alpha){
+  const sample=(z,u)=>G.project3(G.point(y+z,frame.portrait,u),v);
+  const head=sample(0,.5),tail=sample(1,.5);
+  const glow=ctx.createLinearGradient(head.x,head.y,tail.x,tail.y);
+  for(const [t,c] of [[0,'#f5bd5200'],[.32,'#ffcb71aa'],[.54,'#fff8cb'],[.76,'#ffd980ba'],[1,'#ffa53a00']])glow.addColorStop(t,c);
+  ctx.save();ctx.strokeStyle=glow;ctx.lineCap='round';
+  for(let i=0;i<=9;i++){
+    const bank=i===0||i===9;
+    ctx.beginPath();
+    let drawing=false;
+    for(let k=0;k<=21;k++){
+      const z=k/21,u=i/9+(bank?0:.013*sin(4*z+i));
+      const p=sample(z,u);
+      if(p.k<=0||!G.clearOfIslands(y+z,u)){drawing=false;continue}
+      if(!drawing)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
+      drawing=true;
+    }
+    ctx.globalAlpha=alpha*(bank?.98:.54);ctx.lineWidth=bank?2:1.16;ctx.stroke();
   }
-  scene.style.opacity=ctx?1-ramp(.16,.58,t):1;
+  ctx.restore();
+}
+function drawMap(v,alpha,selected){
+  const currentYear=highlighted||hovered?.year||focus;
+  const area=mapBox(),small=area.w<475||area.h<240;
+  const years=small&&area.h<280?[2004,2026]:[2004,2009,2015,2020,2026];
+  const linked=links.length>1;
+  if(currentYear!==focus)lightReach(focus,v,alpha*.56);
+  if(linked)for(const link of links){
+    if(link.year!==focus&&link.year!==currentYear)lightReach(link.year,v,alpha*.51);
+  }
+  lightReach(currentYear,v,alpha);
+  ctx.save();
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 '+(small?12:14)+'px system-ui,sans-serif';
+  mapLabels=[];
+  function mark(y){
+    const link=links.find(l=>l.year===y);
+    const light=link?locate(y,link):null;
+    const p=light||(y===focus&&selected)||G.project3(G.point(y+.5,frame.portrait),v);
+    const name=link?.caption;
+    const caption=name&&name.length<=(small?6:13)?y+'  '+name:String(y);
+    const main=y===currentYear;
+    const radius=Math.ceil(ctx.measureText(caption).width*.5)+9;
+    const side=p.y>area.top+area.h*.52?1:-1,dist=small?30:39;
+    const color=main?'#ffdc8f':'#f0f5ff';
+    let x,py,found=false;
+    for(const direction of [side,-side,side*2,-side*2]){
+      py=G.clamp(p.y+dist*direction,area.top+9,area.top+area.h-9);
+      for(const dx of [0,-radius,radius]){
+        x=G.clamp(p.x+dx,area.left+radius+2,area.left+area.w-radius-2);
+        if(!mapLabels.some(l=>abs(l.x-x)<radius+l.radius+6&&abs(l.y-py)<27)){
+          found=true;break;
+        }
+      }
+      if(found)break;
+    }
+    if(light&&light!==selected){
+      ctx.globalAlpha=alpha;ctx.strokeStyle='#ffdd90';ctx.fillStyle='#09213e';
+      ctx.beginPath();ctx.arc(p.x,p.y,4.4,0,PI*2);ctx.fill();ctx.stroke();
+    }
+    if(!found)return;
+    ctx.strokeStyle=color;ctx.lineWidth=main?1.4:1;ctx.globalAlpha=alpha*.91;
+    ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(x,py);ctx.stroke();
+    ctx.globalAlpha=alpha;
+    ctx.fillStyle=main?'#ffdc8f':'#05142dee';
+    ctx.beginPath();ctx.roundRect(x-radius,py-11,radius*2,22,4);ctx.fill();
+    ctx.fillStyle=main?'#03132c':color;ctx.fillText(caption,x,py);
+    mapLabels.push({x,y:py,year:y,link,radius});
+  }
+  // Hover changes emphasis only; never move the label being aimed at.
+  mark(focus);
+  for(const y of linked?links.map(p=>p.year):years)if(linked?y!==focus:abs(y-focus)>1)mark(y);
+  if(selected&&alpha>.25)ring(selected,ramp(.25,.82,alpha));
+  ctx.restore();
+}
+function lights(v){
+  const {w,h}=frame,still=(!amount||comparing)&&!transition&&!motion?.isActive()&&!drag?.moved;
+  const small=box&&(box.h<245||box.w<490);
+  const near=ramp(.16,.93,v.tilt);
+  const age=returnMark&&!idle()?elapsed-returnMark.since:4;
+  const highlight=!amount&&(highlighted||age<1.85&&returnMark.year);
+  if(highlight)lightReach(highlight,v,highlighted?1:1-ramp(.25,1.85,age));
+  if(!still)invalidateStars();
+  if(still){
+    drawStars(v);ctx.globalAlpha=highlighted?.29:comparing?.47:1;
+    ctx.drawImage(stars,0,0,w,h);
+  }
+  const pulse=elapsed*1.25;
+  const range=near>.85?2.7:24;
+  let selected;
+  for(const p of pool){
+    if(abs(p.year-cursorYear)>range)continue;
+    if(!still){
+      const q=G.project3(p.map,v);
+      p.x=q.x;p.y=q.y;p.k=q.k;
+    }
+    const {x,y}=p;
+    if(p.k<=0||x<-35||x>w+35||y<-35||y>h+35)continue;
+    const focusWeight=near*(1-ramp(.04,.94,abs(cursorYear-p.year)));
+    if(p.id===active?.id&&p.member===active.member)selected=p;
+    if(focusWeight>.006)riverLight(p,small,focusWeight);
+    if(v.wave&&abs(p.date-v.date)<.78){
+      const d=p.date-v.date+.19*(p.u-v.bank);
+      const crest=(1-ramp(.035,.59,abs(d)))*v.wave;
+      if(crest>.02){
+        const size=(3.5+5*p.spark)*G.clamp(sqrt(v.sx),.61,1.7);
+        dab(halo,x,y,size*2.5,size*1.75,crest*.65);
+        dab(glint,x,y,size*2.85,size*.9,crest);
+      }
+    }
+    // Neighbouring lights do not end in a hard rectangle at New Year.
+    const fringe=1-ramp(.5,1.54,abs(p.date-cursorYear-.5));
+    const other=(1-focusWeight)*(1-near)+near*(1-focusWeight)*fringe*.82;
+    if(other<.005)continue;
+    const size=still?p.size:mix((.74+depth(p)*.8)*G.clamp(sqrt(v.sx),.72,1.63)*(.63+.76*p.spark),
+      (small?.83:1.33)*(.69+.68*p.spark),near);
+    const distance=abs((p.beat-pulse%6+6)%6-3);
+    const swell=distance<.88?1-ramp(0,.88,distance):0;
+    const brush=pointer.strength*max(0,1-((x-pointer.x)**2+(y-pointer.y)**2)/6400);
+    const power=highlighted?p.year===highlighted?1.25:0:swell+brush;
+    const flash=power*(.46+.65*p.spark);
+    const base=(still?0:.25+.46*p.spark)*(highlighted&&p.year!==highlighted?.35:1);
+    if(flash>.17){
+      const r=7+flash*11;
+      dab(glint,x,y,r*size,(3+.7*flash)*size,flash*other*.86);
+      if(flash>.58)dab(halo,x,y,10*size,10*size,flash*other*.64);
+    }
+    if(flash>.045||base>0)dab(glint,x,y,7*size,5*size,other*(base+.71*flash));
+  }
+  if(transition&&!comparing&&amount>.04&&amount<.72&&focusYear()&&abs(cursorYear-focus)<.1){
+    lightReach(focus,v,.53*ramp(.04,.24,amount)*(1-ramp(.27,.72,amount)));
+  }
+  if(selected){
+    const a=1-ramp(.025,.84,abs(focus-cursorYear));
+    const shine=a*ramp(0,.09,amount)*(1-ramp(.48,.86,amount));
+    if(shine>0){
+      dab(halo,selected.x,selected.y,60,58,shine);
+      dab(glint,selected.x,selected.y,62,42,shine);
+      dab(glint,selected.x,selected.y,84,6,shine*.87);
+      dab(glint,selected.x,selected.y,8,64,shine*.85);
+    }
+    if(near>.03)lantern(selected,true,small,a*near);
+  }
+  for(const record of echoes){
+    const p=locate(record.year,record);
+    if(!p||p.x<0||p.y<0||p.x>w||p.y>h)continue;
+    const radius=idle()?6:6+.9*sin(elapsed*3-p.year*.47);
+    ctx.globalAlpha=1;ctx.beginPath();ctx.arc(p.x,p.y,radius,0,2*PI);
+    ctx.lineWidth=3.4;ctx.strokeStyle='#041934de';ctx.stroke();
+    ctx.lineWidth=1.6;ctx.strokeStyle='#fff0bd';ctx.stroke();
+    dab(mote,p.x,p.y,5.8,5.8,1);
+  }
+  if(mapAmount>.05)drawMap(v,mapAmount,selected);
+  if(hovered&&hovered!==selected&&!transition&&!comparing)ring(hovered);
+}
+function painting(v){
+  // Homogeneous transform of z = 0, identical to project3(). The glow and
+  // bank under a finger stay together even when the pitch starts changing.
+  const c=(v.shear-v.bend*v.ox)*v.sy,d=(1-v.bend*v.oy)*v.sy;
+  scene.style.transform='matrix3d('+[v.sx,0,0,0,c,d,0,-v.sy*v.bend,
+    0,0,1,0,v.ox-v.sx*v.cx-c*v.cy,v.oy-d*v.cy,0,1+v.sy*v.bend*v.cy].join(',')+')';
+}
+function chrome(t){
   const home=mode==='home',out=home&&t>0;
   document.body.classList.toggle('returning',out);
-  const captions=ramp(.01,.19,t);
-  labels.style.opacity=title.style.opacity=1-captions;
-  if(t===0){title.style.opacity='';labels.style.opacity=''}
-  current.style.opacity=ramp(.60,.94,t);
-  current.inert=out||t<.67;
+  const captions=ramp(.01,.21,t);
+  labels.style.opacity=title.style.opacity=t?1-captions:'';
+  current.style.opacity=ramp(.61,.92,t);
+  current.inert=out||t<.75;
   if(focusYear()||out){
-    const show=ramp(.43,.78,t);
+    const show=ramp(.42,.78,t);
     reader.style.opacity=show;
-    reader.style.transform='translate3d(0,'+(1-show)*(frame.portrait?48:12)+'px,0)';
+    reader.style.transform='translate3d(0,'+(1-show)*(frame.portrait?33:11)+'px,0)';
     reader.inert=out||show<.1;
-    title.inert=!home||camera.zoom>1.1;
     if(!home&&t===1)title.hidden=true;
   }else{
     reader.style.opacity=reader.style.transform='';
     reader.hidden=home;reader.inert=false;
     if(home)current.hidden=true;
   }
+}
+function liftSheet(){
+  const shift=sheetAmount*mapRise;
+  if(shift===displayedRise)return;
+  displayedRise=shift;
+  const offset=shift?'0 '+shift+'px':'';
+  reader.style.translate=$('stream-note').style.translate=offset;
+  reader.classList.toggle('folded',shift>0&&sheetAmount>.99);
+  $('article').inert=$('steps').inert=shift>1;
+}
+let lastChrome=-1,lastMode;
+function draw(now=performance.now()){
+  if(!frame)return;
+  if(mode==='themes'){
+    pose=G.panorama(frame,camera);liftSheet();
+    lastMode=mode;Valley.hide();return;
+  }
+  const v=pose=transition?transition.frame(now):focusYear()?closeup():G.panorama(frame,camera);
+  if(lastChrome!==amount||lastMode!==mode){chrome(amount);lastMode=mode;lastChrome=amount}
+  liftSheet();
+  const alpha=ramp(.245,.755,v.tilt);
+  if(alpha<1)painting(v);
+  scene.style.opacity=(1-ramp(.80,1,alpha))*(1-.22*mapAmount);
+  const unsettled=!!transition||abs(pointer.target-pointer.strength)>.006||
+    pointer.strength>.01&&!hovered&&(abs(pointer.x-pointer.sx)>.45||abs(pointer.y-pointer.sy)>.45);
+  Valley.draw(v,frame,alpha,unsettled);
+  Scenery.draw(v,frame,ramp(.25,.84,v.tilt),!!transition);
   if(!ctx)return;
-  ctx.globalAlpha=1;
-  ctx.clearRect(0,0,w,h);
-  if(t<.55){
-    const fade=1-ramp(.04,.51,t);
-    ctx.save();
-    ctx.translate(cx,cy);ctx.rotate(roll);ctx.translate(-cx,-cy);
-    Brush.sky(ctx,elapsed,frame,cam,fade);
-    overviewFlow(cam,fade);
-    drawLights(cam,fade);
-    ctx.restore();
-  }
-  if((t>0||focusYear())&&box)drawValley(t,cam);
-  else Valley.hide();
+  ctx.globalAlpha=1;ctx.clearRect(0,0,frame.w,frame.h);
+  if(v.tilt<.41)Brush.sky(ctx,elapsed,frame,v,1-ramp(.02,.41,v.tilt));
+  drawCurrents(v,v.tilt);
+  lights(v);
 }
-function overviewFlow(cam,fade){
-  const f=frame;
-  ctx.save();
-  ctx.translate(f.x*cam.zoom+cam.x,f.y*cam.zoom+cam.y);
-  ctx.scale(f.scale*cam.zoom,f.scale*cam.zoom);
-  for(let j=0;j<20;j++){
-    const u=.08+.84*j/20;
-    const phase=(elapsed*(1.56+.11*Math.cos(j))+j*.089+Math.sin(j*2)*.68+12)%8;
-    for(let a=-1;a<3;a++){
-      const start=phase+8*a;
-      if(start>23||start<-2.7)continue;
-      const pts=[];
-      for(let i=0;i<=22;i++){
-        const k=i/22,d=start+2.7*k;
-        if(d<0||d>23)continue;
-        const p=G.point(2004+d,f.portrait,u+.03*Math.sin(d*4+j+elapsed));
-        pts.push([p.x,p.y,Math.sin(k*Math.PI)*(.68+d*.084)*(.68+.32*Math.sin(7*k))]);
-      }
-      if(pts.length<3)continue;
-      ctx.globalAlpha=(.32+.27*Math.sin(j*32))*fade;
-      ctx.fillStyle=j%3===0?'#7ce5e6':'#fff2b5';
-      ctx.beginPath();
-      for(const [x,y,s] of pts)ctx.lineTo(x,y-s);
-      for(let i=pts.length-1;i>=0;i--){const [x,y,s]=pts[i];ctx.lineTo(x,y+s)}
-      ctx.fill();
-    }
-  }
-  ctx.restore();
-}
-function drawLights(cam,fade){
-  const {w,h,scale}=frame;
-  const depthScale=G.clamp(Math.sqrt(scale*cam.zoom),.64,1.65);
-  const light=pointer.strength;
-  const still=cam===camera;
-  for(const p of (still?visible:pool)){
-    const {x,y}=still?p:G.project(p,frame,cam);
-    if(!cam.roll&&(x<-25||x>w+25||y<-25||y>h+25))continue;
-    const alpha=!still&&p.year===focus?fade*(1-ramp(.035,.25,intro.amount)):fade;
-    const depth=(p.year+p.t-2004)/23;
-    const phase=depth*17.9-elapsed*1.34+.98*p.u+.14*Math.sin(p.phase);
-    const wave=(.5+.5*Math.cos(phase))**10;
-    const pulse=(.5+.5*Math.sin(elapsed*1.9+p.phase))**6;
-    const near=light*Math.max(0,1-((x-pointer.x)**2+(y-pointer.y)**2)/4400);
-    const power=highlighted?(p.year===highlighted?1.6:.03):wave*.91+near*.86;
-    const size=(.65+depth*.7)*depthScale*(.6+.8*p.spark);
-    const brightness=(.32+.5*p.spark+.38*pulse)*(highlighted&&p.year!==highlighted?.25:1);
-    const gleam=power*(.31+p.spark*.73)+pulse*.19;
-    if(gleam>.17){
-      const length=size*(6+gleam*10),thickness=size*(2+gleam*3);
-      ctx.save();ctx.translate(x,y);ctx.rotate(p.angle);
-      dab(glint,0,0,length,thickness,gleam*alpha);
-      ctx.restore();
-    }
-    if(power>.28)dab(halo,x,y,size*9,size*5,power*.46*alpha);
-    const r=size*(.8+.47*gleam);
-    dab(glint,x,y,r*7,r*5,(brightness*.38+gleam*.52)*alpha);
-  }
-  if(hovered&&cam===camera)ring(hovered);
-}
-const pointer={x:0,y:0,sx:0,sy:0,strength:0,target:0};
 function nearest(x,y,touch=false){
-  if(!ctx||Math.abs(intro.cross)>.12||(!focusYear()&&intro.amount>0)||(focusYear()&&intro.amount<.9))return null;
+  if(!ctx||transition||(!focusYear()&&amount>0)||(focusYear()&&amount<.9))return null;
   let best=null,limit=(focusYear()?touch?24:17:touch?19:12)**2;
-  for(const item of visible){
+  if(comparing){
+    const label=mapLabels.find(p=>abs(x-p.x)<=p.radius+3&&abs(y-p.y)<=(touch?16:13));
+    if(label)return locate(label.year,label.link);
+    limit=(touch?24:18)**2;
+  }
+  for(const item of comparing?pool:visible){
     const d=(item.x-x)**2+(item.y-y)**2;
     if(d<limit){best=item;limit=d}
+  }
+  if(!comparing&&focusYear()&&limit>16){
+    let d0=min(11*11,limit*.77);
+    for(const p of nearby){
+      if(p.k<0||abs(p.date-focus-.5)>1.25)continue;
+      const d=(p.x-x)**2+(p.y-y)**2;
+      if(d<d0){best=p;d0=d}
+    }
   }
   return best;
 }
@@ -408,7 +679,7 @@ water.addEventListener('pointermove',e=>{
   if(pointer.strength<.001){pointer.sx=e.clientX;pointer.sy=e.clientY}
   Object.assign(pointer,{x:e.clientX,y:e.clientY,target:1});
   const p=nearest(e.clientX,e.clientY);
-  if(p===hovered)return;
+  if(p===hovered||comparing&&p?.year===hovered?.year)return;
   hovered=p;
   water.style.cursor=p?'pointer':'';
   announce('hover',hovered);
@@ -440,7 +711,7 @@ stage.addEventListener('pointermove',e=>{
   const p=fingers.size>1?midpoint():fingers.get(e.pointerId);
   if(Math.hypot(p.x-drag.x,p.y-drag.y)>5)drag.moved=true;
   if(!drag.moved)return;
-  if(focusYear()||intro.amount>0)return;
+  if(focusYear()||amount>0)return;
   const c=drag.cam,z=G.clamp(c.zoom*(p.gap?p.gap/drag.gap:1),1,2.7);
   move({zoom:z,x:p.x+(c.x-drag.x)*z/c.zoom,y:p.y+(c.y-drag.y)*z/c.zoom},0);
 });
@@ -453,9 +724,13 @@ function release(e){
   const tap=drag&&!drag.moved&&e.type==='pointerup'&&e.target===water;
   grab(true);
   if(!tap)return;
-  if(Math.abs(intro.cross)>.12||!focusYear()&&intro.amount>0||focusYear()&&intro.amount<.9)return;
+  if(transition||!focusYear()&&amount>0||focusYear()&&amount<.9)return;
   const p=nearest(e.clientX,e.clientY,e.pointerType!=='mouse');
-  if(p)announce('select',p);
+  if(comparing){
+    if(p&&p.year!==focus)announce('mapyear',p.year);
+    else compareMap(false);
+  }else if(large&&(!p||p.id===active?.id&&p.member===active.member))compareMap(false);
+  else if(p)announce('select',p);
   else if(mode!=='home')announce('dismiss');
 }
 stage.addEventListener('pointercancel',release);
@@ -467,7 +742,7 @@ stage.addEventListener('click',e=>{
   }
 },true);
 stage.addEventListener('wheel',e=>{
-  if(focusYear()||e.target.closest('#reader,header,footer')||e.metaKey||!e.deltaY)return;
+  if(focusYear()||e.target.closest('#reader,header,footer,#topics')||e.metaKey||!e.deltaY)return;
   e.preventDefault();
   const change=G.clamp(e.deltaY*(e.deltaMode?18:1),-110,110);
   zoom(0,{x:e.clientX,y:e.clientY},Math.exp(-change*(e.ctrlKey ? .009 : .00175)));
@@ -475,32 +750,40 @@ stage.addEventListener('wheel',e=>{
 $('zoom-in').onclick=()=>zoom(1);
 $('zoom-out').onclick=()=>zoom(-1);
 $('reset').onclick=()=>move(overview());
-let last=0,raf=0;
+let slowFrames=0,budget=1000/30;
+function startLoop(){
+  if(!idle()&&!raf)raf=requestAnimationFrame(animate);
+}
 function animate(now){
   raf=0;
   if(idle())return;
-  if(transition||now-last>=1000/48){
-    const dt=Math.min((now-last)*.001,.06);
+  const delta=last?now-last:0;
+  if(!last||transition||delta>=budget-1){
+    const dt=min(delta*.001,.08);
     elapsed+=dt;last=now;
-    const step=1-Math.exp(-dt*12);
+    const step=1-exp(-dt*12);
     pointer.strength+=(pointer.target-pointer.strength)*step;
+    if(abs(pointer.target-pointer.strength)<.006)pointer.strength=pointer.target;
     if(!hovered){
       pointer.sx+=(pointer.x-pointer.sx)*step;
       pointer.sy+=(pointer.y-pointer.sy)*step;
+      if(abs(pointer.sx-pointer.x)<.35)pointer.sx=pointer.x;
+      if(abs(pointer.sy-pointer.y)<.35)pointer.sy=pointer.y;
     }
-    if(transition){
-      transition.progress(prevFrame?Math.min(now-prevFrame,34):0);
-      prevFrame=now;
-    }
-    if(!motion?.isActive())draw();
+    if(!motion?.isActive())draw(now);
+    slowFrames=max(0,slowFrames+(delta>56?1:-1));
+    if(slowFrames>=7&&budget<40){budget=1000/24;Valley.economize();invalidateStars()}
   }
-  raf=requestAnimationFrame(animate);
+  startLoop();
 }
 function sync(){
   if(idle()){
-    pointer.strength=0;last=0;
-    motion?.progress(1);transition?.progress(Infinity);draw();
-  }else if(!raf)raf=requestAnimationFrame(animate);
+    if(raf)cancelAnimationFrame(raf);
+    raf=0;pointer.strength=0;last=0;
+    motion?.progress(1);
+    if(transition)transition.frame(Infinity);
+    if(window.RIVER)draw();
+  }else startLoop();
   const p=paused||reduced.matches;
   document.body.classList.toggle('still',p);
   $('motion').setAttribute('aria-pressed',String(p));
@@ -511,20 +794,15 @@ function sync(){
 }
 $('motion').onclick=()=>{paused=!paused;sync()};
 reduced.addEventListener('change',sync);
-window.addEventListener('resize',resize);
 document.addEventListener('visibilitychange',sync);
 resize();sync();
-// Pay setup and upload costs between interactions, not on the first draw.
-const defer=window.requestIdleCallback||((f)=>setTimeout(f,65));
-const queue=[...new Set([2008,2015,2024,2004,2026,...Array.from({length:23},(_,i)=>2004+i)])];
-function prepareNext(){
-  if(!queue.length)return;
-  if(document.hidden){document.addEventListener('visibilitychange',prepareNext,{once:true});return}
-  if(!transition&&!motion?.isActive())Valley.warm(queue.shift(),frame);
-  if(queue.length)setTimeout(()=>defer(prepareNext),95);
-}
-defer(prepareNext);
-window.RIVER={view,highlight,layout,move,at,resize,nearest,course,
-  get webgl(){return Valley.ready},get approach(){return intro.amount},get camera(){return {...target}},get paused(){return idle()},get elapsed(){return elapsed},
-  get points(){return visible},get total(){return pool.length}};
+window.RIVER={view,compareMap,get comparing(){return comparing},get enlarged(){return large},highlight,layout,move,at,resize,nearest,course,redraw:draw,
+  get webgl(){return Valley.ready},get approach(){return amount},get camera(){return {...target}},
+  get paused(){return idle()},get elapsed(){return elapsed},get pose(){return {...pose}},
+  regionPath,get moving(){return !!transition},get points(){return visible},get total(){return pool.length}};
+// Small static maps load in the background. WebGL waits until the first approach.
+window.addEventListener('load',()=>{
+  const defer=window.requestIdleCallback||((fn)=>setTimeout(fn,250));
+  defer(()=>{if(mode==='home'&&!idle())Valley.load(frame)});
+},{once:true});
 })();

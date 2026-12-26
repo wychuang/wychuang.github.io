@@ -9,15 +9,17 @@
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://gcp-na-images.contentstack.com">
   <link rel="preload" href="art/title.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
   <script defer src="vendor/gsap.min.js"></script>
   <script defer src="data.js"></script>
-  <script defer src="content.js?v=8"></script>
-  <script defer src="geometry.js?v=8"></script>
-  <script defer src="brush.js?v=8"></script>
-  <script defer src="valley.js?v=8"></script>
-  <script defer src="river.js?v=8"></script>
-  <script defer src="app.js?v=8"></script>
+  <script defer src="content.js?v=9"></script>
+  <script defer src="locations.js?v=9"></script>
+  <script defer src="geometry.js?v=9"></script>
+  <script defer src="brush.js?v=9"></script>
+  <script defer src="scenery.js?v=9"></script>
+  <script defer src="valley.js?v=9"></script>
+  <script defer src="river.js?v=9"></script>
+  <script defer src="app.js?v=9"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -35,6 +37,7 @@
   <symbol id="prev" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
   <symbol id="next" viewBox="0 0 24 24"><path d="m10 5 7 7-7 7"/></symbol>
   <symbol id="list" viewBox="0 0 24 24"><path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12"/></symbol>
+  <symbol id="source-link" viewBox="0 0 24 24"><path d="M5 19 18 6M7 6h11v11"/></symbol>
   <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 2 4v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2Zm0 0v14"/></symbol>
   <symbol id="menu-icon" viewBox="0 0 24 24"><path d="M3 7h18M3 16h18"/></symbol>
   <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
@@ -44,8 +47,13 @@
     <div id="scene"><picture>
       <source media="(max-aspect-ratio: 1/1)" srcset="art/vertical.webp?v=7">
       <img id="painting" src="river-still.webp?v=7" fetchpriority="high" alt="">
-    </picture><canvas id="peaks"></canvas></div>
+    </picture><picture id="peaks">
+      <source media="(max-aspect-ratio: 1/1)" srcset="art/ridges-tall.webp?v=9">
+      <img src="art/ridges-wide.webp?v=9" alt="">
+    </picture></div>
+    <canvas id="relief"></canvas>
     <canvas id="valley"></canvas>
+    <canvas id="ink"></canvas>
     <canvas id="river"></canvas>
   </div>
   <div class="shade"></div>
@@ -64,6 +72,7 @@
       <button id="menu" aria-expanded="false" aria-label="导航菜单" aria-controls="main-nav"><svg><use href="#menu-icon"/></svg></button>
     </div>
   </header>
+  <section id="topics" aria-label="主题阅读" hidden></section>
   <section id="intro" aria-labelledby="title">
     <div class="eyebrow"><span class="thread"></span>2004 <span class="date-dash"></span> 2026</div>
     <h1 id="title">时代之河</h1>
@@ -80,6 +89,10 @@
       <button id="year-list" title="查看这一年的名单"><time></time><span></span></button>
       <button id="year-forward" aria-label="下一年"><svg><use href="#next"/></svg></button>
     </div>
+    <button id="locator" aria-label="把这一年放回整条河" title="对照全景" aria-pressed="false">
+      <svg aria-hidden="true"><path class="whole"></path><path class="reach"></path><circle></circle></svg>
+      <span>对照全景</span>
+    </button>
     <div id="stream-space"></div>
     <div id="stream-note"></div>
   </section>
@@ -90,6 +103,7 @@
     <div class="reader-head">
       <button id="back"><svg><use href="#prev"/></svg><span></span></button>
       <span id="reader-title"></span>
+      <button id="fold" aria-controls="article steps" aria-expanded="true"><svg aria-hidden="true"><use href="#down"/></svg><span>展开河面</span></button>
       <button id="dismiss" title="回到全景" aria-label="回到全景"><svg><use href="#close"/></svg></button>
     </div>
     <div id="article"></div>
