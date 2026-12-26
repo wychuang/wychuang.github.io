@@ -439,7 +439,7 @@ function show(next,{push=false,restore=null,keep=false,initial=false,replay=fals
   }
   markTimeline(y,r);
   if(home)pins();
-  else if(!flight||R.paused||useKeys())$('river-labels').replaceChildren();
+  else if(!wasHome||y<2004||R.paused||useKeys())$('river-labels').replaceChildren();
   $('river-labels').inert=!home;
   R.view(mode,y,restore?.view||(home&&!initial&&homeView?homeView:null),r?.id,state.member,linkedReadings(state,r),map);
   if(home&&!initial){
