@@ -7,8 +7,11 @@ const surface=document.getElementById('valley'),paper=document.getElementById('r
 const flat=paper.getContext('2d',{alpha:true});
 const {min,max,round,ceil,log,abs}=Math;
 let atlas,paint,height,gl,land,uniform,ink,rock,mesh,meshCount,dirty=true,previous;
-let failed=false,attempted=false,slow=false,manual=false;
-try{manual=localStorage.getItem('river-lite')==='1'}catch{}
+let failed=false,attempted=false,slow=false;
+// A shared link can opt into a lighter first frame without storing a
+// preference on the recipient's device. Only the settings button persists it.
+let manual=new URLSearchParams(location.search).get('lite')==='1';
+try{manual=manual||localStorage.getItem('river-lite')==='1'}catch{}
 const lightweight=()=>manual||slow||navigator.connection?.saveData||navigator.hardwareConcurrency<=2||navigator.deviceMemory<=2;
 const textureURL=(kind,atlas)=>'art/'+kind+'-'+atlas.name+'.webp?v=9';
 const idle=window.requestIdleCallback||((fn)=>setTimeout(fn,50));
@@ -294,6 +297,13 @@ return {draw,hide,load,
   economize(){slow=true;previous=null},
   simple(on){
     manual=on;dirty=true;
+    if(!on){
+      const url=new URL(location.href);
+      if(url.searchParams.get('lite')==='1'){
+        url.searchParams.delete('lite');
+        history.replaceState(history.state,'',url);
+      }
+    }
     try{if(on)localStorage.setItem('river-lite','1');else localStorage.removeItem('river-lite')}catch{}
   },
   get manual(){return manual},get lite(){return !!lightweight()},
